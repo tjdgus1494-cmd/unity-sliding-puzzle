@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TilePuzzle
+{
+    public sealed class RankingScreenController : MonoBehaviour
+    {
+        private enum SortMode { MoveCount, ClearTime }
+
+        [SerializeField] private Text currentPlayerIdText;
+        [SerializeField] private Button moveSortButton;
+        [SerializeField] private Button timeSortButton;
+        [SerializeField] private RectTransform content;
+        [SerializeField] private RankingRowView rankingRowPrefab;
+        [SerializeField] private Text emptyMessageText;
+        [SerializeField] private Button backButton;
+
+        private readonly List<RankingRowView> rows = new List<RankingRowView>();
+        private SortMode sortMode;
+        private int currentStageNumber = 1;
+        private int currentGridSize = 3;
+
+        public event Action Closed;
+
+        private void Awake()
+        {
+            moveSortButton?.onClick.AddListener(ShowMoveRanking);
+            timeSortButton?.onClick.AddListener(ShowTimeRanking);
+            backButton?.onClick.AddListener(Close);
+        }
+
+        private void OnDestroy()
+        {
+            moveSortButton?.onClick.RemoveListener(ShowMoveRanking);
+            timeSortButton?.onClick.RemoveListener(ShowTimeRanking);
+            backButton?.onClick.RemoveListener(Close);
+        }
+
+        public void Open()
+        {
+            OpenForStage(currentStageNumber, currentGridSize);
+        }
+
+        public void OpenForStage(int stageNumber, int gridSize)
+        {
+            currentStageNumber = Mathf.Max(1, stageNumber);
+            currentGridSize = Mathf.Max(2, gridSize);
+            transform.SetAsLastSibling();
+            gameObject.SetActive(true);
+            Refresh();
+        }
+
+        public void Close()
+        {
+            gameObject.SetActive(false);
+            Closed?.Invoke();
+        }
+
+        public void CloseWithoutNotification()
+        {
+            gameObject.SetActive(false);
+        }
+
+        public void Refresh()
+        {
+            if (currentPlayerIdText != null)
+            {
+                currentPlayerIdText.text = PlayerSession.HasValidPlayerId
+                    ? $"내 ID: {PlayerSession.PlayerId}"
+                    : "로그인이 필요합니다.";
+            }
+            RebuildRows();
+        }
+
+        private void ShowMoveRanking()
+        {
+            sortMode = SortMode.MoveCount;
+            RebuildRows();
+        }
+
+        private void ShowTimeRanking()
+        {
+            sortMode = SortMode.ClearTime;
+            RebuildRows();
+        }
+
+        private void RebuildRows()
+        {
+            ClearRows();
+            List<GameRecord> bestByPlayer = SelectBestRecordsForStage(
+                GameRecordRepository.LoadRecords(),
+                currentStageNumber,
+                currentGridSize,
+                sortMode == SortMode.ClearTime);
+
+            if (emptyMessageText != null)
+            {
+                emptyMessageText.gameObject.SetActive(bestByPlayer.Count == 0);
+            }
+            if (rankingRowPrefab == null || content == null)
+            {
+                return;
+            }
+
+            for (int index = 0; index < bestByPlayer.Count; index++)
+            {
+                GameRecord record = bestByPlayer[index];
+                RankingRowView row = Instantiate(rankingRowPrefab, content);
+                bool isCurrent = string.Equals(
+                    record.playerId, PlayerSession.PlayerId, StringComparison.OrdinalIgnoreCase);
+                row.SetData(index + 1, record, isCurrent, index % 2 == 1);
+                rows.Add(row);
+            }
+            UpdateSortButtons();
+            content.anchoredPosition = Vector2.zero;
+        }
+
+        public static List<GameRecord> SelectBestRecordsForStage(
+            IEnumerable<GameRecord> records,
+            int stageNumber,
+            int gridSize,
+            bool sortByTime)
+        {
+            IEnumerable<GameRecord> filtered = (records ?? Enumerable.Empty<GameRecord>())
+                .Where(record => record != null
+                                 && record.stageNumber == stageNumber
+                                 && record.gridSize == gridSize
+                                 && !string.IsNullOrWhiteSpace(record.playerId));
+            IEnumerable<GameRecord> bestByPlayer = Sort(filtered, sortByTime)
+                .GroupBy(record => record.playerId, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.First());
+            return Sort(bestByPlayer, sortByTime).ToList();
+        }
+
+        private static IOrderedEnumerable<GameRecord> Sort(
+            IEnumerable<GameRecord> records,
+            bool sortByTime)
+        {
+            return sortByTime
+                ? records.OrderBy(record => record.clearTime).ThenBy(record => record.moveCount)
+                : records.OrderBy(record => record.moveCount).ThenBy(record => record.clearTime);
+        }
+
+        private void ClearRows()
+        {
+            for (int index = 0; index < rows.Count; index++)
+            {
+                if (rows[index] != null)
+                {
+                    rows[index].gameObject.SetActive(false);
+                    Destroy(rows[index].gameObject);
+                }
+            }
+            rows.Clear();
+        }
+
+        private void UpdateSortButtons()
+        {
+            Color selected = new Color32(64, 125, 255, 255);
+            Color normal = new Color32(53, 67, 91, 255);
+            if (moveSortButton != null && moveSortButton.image != null)
+            {
+                moveSortButton.image.color = sortMode == SortMode.MoveCount ? selected : normal;
+            }
+            if (timeSortButton != null && timeSortButton.image != null)
+            {
+                timeSortButton.image.color = sortMode == SortMode.ClearTime ? selected : normal;
+            }
+        }
+    }
+}
