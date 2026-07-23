@@ -1,17 +1,20 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace TilePuzzle
 {
-    public sealed class TileView : MonoBehaviour
+    public sealed class TileView : MonoBehaviour, IPointerDownHandler, ISubmitHandler
     {
         [SerializeField] private Image backgroundImage;
         [SerializeField] private Text numberText;
         [SerializeField] private Button button;
+        [SerializeField] private GameObject rewardGiftBackground;
 
         private int cellIndex;
         private Color normalColor = Color.white;
+        private Color normalTextColor = Color.white;
         private bool hasPresentation;
         private int renderedValue;
         private TilePresentationState renderedState;
@@ -25,17 +28,9 @@ namespace TilePuzzle
             {
                 normalColor = backgroundImage.color;
             }
-            if (button != null)
+            if (numberText != null)
             {
-                button.onClick.AddListener(HandleClicked);
-            }
-        }
-
-        private void OnDestroy()
-        {
-            if (button != null)
-            {
-                button.onClick.RemoveListener(HandleClicked);
+                normalTextColor = numberText.color;
             }
         }
 
@@ -71,7 +66,7 @@ namespace TilePuzzle
                 }
                 if (state.RewardHighlighted)
                 {
-                    color = new Color32(255, 193, 7, 255);
+                    color = new Color32(255, 216, 64, 255);
                 }
                 if (state.ImmediateUndoBlocked)
                 {
@@ -95,9 +90,15 @@ namespace TilePuzzle
             {
                 numberText.text = isEmpty || !state.ShowNumber
                     ? string.Empty
-                    : state.RewardHighlighted
-                        ? $"↔ {value}"
-                        : value.ToString();
+                    : value.ToString();
+                numberText.color = state.RewardHighlighted
+                    ? new Color32(74, 44, 0, 255)
+                    : normalTextColor;
+            }
+            if (rewardGiftBackground != null)
+            {
+                rewardGiftBackground.SetActive(
+                    !isEmpty && state.RewardHighlighted);
             }
             if (button != null)
             {
@@ -114,8 +115,27 @@ namespace TilePuzzle
             hasPresentation = false;
         }
 
-        private void HandleClicked()
+        public void OnPointerDown(PointerEventData eventData)
         {
+            if (eventData != null
+                && eventData.button != PointerEventData.InputButton.Left)
+            {
+                return;
+            }
+            DispatchClick();
+        }
+
+        public void OnSubmit(BaseEventData eventData)
+        {
+            DispatchClick();
+        }
+
+        private void DispatchClick()
+        {
+            if (button == null || !button.IsActive() || !button.IsInteractable())
+            {
+                return;
+            }
             Clicked?.Invoke(cellIndex);
         }
     }

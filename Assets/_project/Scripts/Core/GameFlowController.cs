@@ -57,7 +57,7 @@ namespace TilePuzzle
         private HardRuleModifier selectedHardRules = HardRuleModifier.None;
         private HardRuleModifier currentOfficialRules = HardRuleModifier.None;
         private bool currentRunIsCustomHardSetup;
-        private const HardStartPerk HardStartBonus = HardStartPerk.JumpCharge;
+        private const HardStartPerk HardStartBonus = HardStartPerk.None;
         private HardSpecialSelection specialSelection;
         private readonly HashSet<int> selectedTileValues = new HashSet<int>();
         private readonly HashSet<int> correctionPreviewValues = new HashSet<int>();
@@ -491,7 +491,7 @@ namespace TilePuzzle
             observedBlindRevision = hardModeRuntime.BlindRevision;
             blindWarningQueued = false;
             gameScreen.EnqueueRuleToast(
-                "노란색 ↔ 보상 타일을 정답 위치에 맞히면\n"
+                "노란 선물상자 타일을 정답 위치에 맞히면\n"
                 + "숫자 교환을 한 번 사용할 수 있습니다.",
                 HardRuleToastPriority.General,
                 4.5f);
@@ -519,7 +519,8 @@ namespace TilePuzzle
             hardGuideContext = HardGuideContext.None;
             displayedGuideRules = HardRuleModifier.None;
             gameScreen.SetBoardContentVisible(true);
-            gameScreen.SetGuide("난이도 규칙을 확인하세요. 점프권 1회가 자동 제공됩니다.");
+            gameScreen.SetGuide(
+                "노란 선물상자를 정답 위치에 맞히면 숫자 교환 1회를 획득합니다.");
             RefreshCurrentBoard(false);
             gameScreen.ShowStartPerkSelection(true);
             RefreshHardSetupSelection();
@@ -712,7 +713,7 @@ namespace TilePuzzle
                 if (rewardGranted)
                 {
                     gameScreen.EnqueueRuleToast(
-                        $"↔ 보상 타일 {tileValue} 완성! 숫자 교환을 사용할 수 있습니다.",
+                        $"선물상자 타일 {tileValue} 완성! 숫자 교환을 사용할 수 있습니다.",
                         HardRuleToastPriority.Result,
                         3.5f);
                 }

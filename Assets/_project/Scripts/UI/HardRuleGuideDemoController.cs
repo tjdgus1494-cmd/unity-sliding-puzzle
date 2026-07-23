@@ -25,10 +25,10 @@ namespace TilePuzzle
     {
         private const float RotationWarningPreviewDelay = 2f;
         private const float RotationStartPreviewDelay = 3f;
-        private const float RepeatPracticeResetDelay = 1.5f;
-
         [SerializeField] private PuzzleBoardView boardView;
         [SerializeField] private Text captionText;
+        [SerializeField] private Button exchangeActionButton;
+        [SerializeField] private Button jumpActionButton;
 
         private readonly PuzzleBoardModel boardModel = new PuzzleBoardModel();
         private readonly PuzzleGenerator practiceGenerator = new PuzzleGenerator();
@@ -46,27 +46,41 @@ namespace TilePuzzle
         private string interactionFeedback = string.Empty;
         private float interactionFeedbackRemaining;
         private int firstExchangeValue;
+        private int secondExchangeValue;
+        private int selectedJumpIndex = -1;
+        private bool exchangeInputArmed;
+        private bool jumpInputArmed;
         private bool rewardExchangeUnlocked;
-        private float repeatPracticeResetRemaining;
-        private bool continueExchangeAfterReset;
         private int[] lastRandomPracticeBoard;
 
         public HardRuleModifier ActiveRule => activeRule;
         public PuzzleTutorialTopic ActiveTopic => activeTopic;
         public int GridSize => boardModel.GridSize;
         public bool RewardExchangeUnlocked => rewardExchangeUnlocked;
-        public bool RepeatPracticeResetPending => repeatPracticeResetRemaining > 0f;
         public int RewardTileValue => runtime?.RewardTileValue ?? 0;
         public int PracticeCandidateCount => candidateIndices.Count;
         public int ExchangeCandidateValueCount => exchangePartnersByValue.Count;
         public float BlindChangeInterval => config.BlindChangeInterval;
         public float BlindCountdown => runtime?.BlindCountdown ?? 0f;
+        public bool HasPendingExchange =>
+            firstExchangeValue > 0 && secondExchangeValue > 0;
+        public bool HasPendingJump => selectedJumpIndex >= 0;
+        public bool ExchangeInputArmed => exchangeInputArmed;
+        public bool JumpInputArmed => jumpInputArmed;
 
         private void Awake()
         {
             if (boardView != null)
             {
                 boardView.TileClicked += HandleTileClicked;
+            }
+            if (exchangeActionButton != null)
+            {
+                exchangeActionButton.onClick.AddListener(BeginExchangeSelection);
+            }
+            if (jumpActionButton != null)
+            {
+                jumpActionButton.onClick.AddListener(BeginJumpSelection);
             }
         }
 
@@ -75,6 +89,14 @@ namespace TilePuzzle
             if (boardView != null)
             {
                 boardView.TileClicked -= HandleTileClicked;
+            }
+            if (exchangeActionButton != null)
+            {
+                exchangeActionButton.onClick.RemoveListener(BeginExchangeSelection);
+            }
+            if (jumpActionButton != null)
+            {
+                jumpActionButton.onClick.RemoveListener(BeginJumpSelection);
             }
         }
 
@@ -90,17 +112,6 @@ namespace TilePuzzle
             {
                 interactionFeedbackRemaining = Mathf.Max(
                     0f, interactionFeedbackRemaining - deltaTime);
-            }
-
-            if (repeatPracticeResetRemaining > 0f)
-            {
-                repeatPracticeResetRemaining = Mathf.Max(
-                    0f, repeatPracticeResetRemaining - deltaTime);
-                if (repeatPracticeResetRemaining <= 0f)
-                {
-                    CompleteRepeatPracticeReset();
-                }
-                return;
             }
 
             if (activeTopic == PuzzleTutorialTopic.Rotation)
@@ -146,6 +157,7 @@ namespace TilePuzzle
                 ? requestedGridSize
                 : StageCatalog.StageOneGridSize;
             gameObject.SetActive(true);
+            ConfigureCaptionLayout();
             Canvas.ForceUpdateCanvases();
 
             config = runtimeConfig;
@@ -163,9 +175,11 @@ namespace TilePuzzle
             candidateIndices.Clear();
             exchangePartnersByValue.Clear();
             firstExchangeValue = 0;
+            secondExchangeValue = 0;
+            selectedJumpIndex = -1;
+            exchangeInputArmed = false;
+            jumpInputArmed = false;
             rewardExchangeUnlocked = false;
-            repeatPracticeResetRemaining = 0f;
-            continueExchangeAfterReset = false;
 
             bool boardPrepared;
             if (topic == PuzzleTutorialTopic.NumberExchange)
@@ -203,6 +217,7 @@ namespace TilePuzzle
                 return false;
             }
 
+            UpdatePracticeActionButtons();
             RefreshBoard();
             RefreshCaption();
             return true;
@@ -218,8 +233,12 @@ namespace TilePuzzle
             interactionFeedback = string.Empty;
             interactionFeedbackRemaining = 0f;
             rewardExchangeUnlocked = false;
-            repeatPracticeResetRemaining = 0f;
-            continueExchangeAfterReset = false;
+            firstExchangeValue = 0;
+            secondExchangeValue = 0;
+            selectedJumpIndex = -1;
+            exchangeInputArmed = false;
+            jumpInputArmed = false;
+            UpdatePracticeActionButtons();
             gameObject.SetActive(false);
         }
 
@@ -272,23 +291,10 @@ namespace TilePuzzle
             HandleTileClicked(logicalIndex);
         }
 
-#if UNITY_EDITOR
-        public void CompletePendingPracticeResetForTesting()
-        {
-            if (repeatPracticeResetRemaining <= 0f)
-            {
-                return;
-            }
-            repeatPracticeResetRemaining = 0f;
-            CompleteRepeatPracticeReset();
-        }
-#endif
-
         private void HandleTileClicked(int logicalIndex)
         {
             if (runtime == null
                 || runtime.Phase == HardGamePhase.Rotating
-                || repeatPracticeResetRemaining > 0f
                 || logicalIndex < 0
                 || logicalIndex >= boardModel.CellCount)
             {
@@ -336,10 +342,7 @@ namespace TilePuzzle
                         $"타일 {tileValue}을 빈칸으로 이동했습니다.");
                     break;
                 case PuzzleTutorialTopic.Blind:
-                    ShowInteractionFeedback(
-                        runtime.IsBlindValue(tileValue)
-                            ? $"가려진 타일 {tileValue}을 움직여 숫자가 잠시 보입니다."
-                            : $"타일 {tileValue}을 빈칸으로 움직였습니다.");
+                    // The live Blind explanation stays visible above the board.
                     break;
                 case PuzzleTutorialTopic.Fog:
                     ShowInteractionFeedback("빈칸을 따라 밝은 시야 영역이 이동했습니다.");
@@ -360,7 +363,7 @@ namespace TilePuzzle
                         if (LoadRandomExchangePracticeBoard(boardModel.GridSize))
                         {
                             ShowInteractionFeedback(
-                                "↔ 보상 획득! 타일을 무작위로 섞었습니다. "
+                                "선물상자 보상 획득! 타일을 무작위로 섞었습니다. "
                                 + "청록색 타일 두 개를 눌러 교환해 보세요.");
                         }
                         else
@@ -373,16 +376,24 @@ namespace TilePuzzle
                     else
                     {
                         ShowInteractionFeedback(
-                            "↔ 표시가 있는 보상 타일을 정답 칸으로 이동해 보세요.");
+                            "노란 선물상자 타일을 정답 칸으로 이동해 보세요.");
                     }
                     break;
             }
 
+            UpdatePracticeActionButtons();
             RefreshBoard();
         }
 
         private void HandleExchangePractice(int logicalIndex)
         {
+            if (!exchangeInputArmed)
+            {
+                ShowInteractionFeedback(
+                    "아래 교환 버튼을 먼저 누르면 타일을 선택할 수 있습니다.");
+                return;
+            }
+
             int value = boardModel.Tiles[logicalIndex];
             if (firstExchangeValue == 0)
             {
@@ -393,8 +404,10 @@ namespace TilePuzzle
                     return;
                 }
                 firstExchangeValue = value;
+                secondExchangeValue = 0;
                 selectedValues.Add(value);
                 ShowExchangePartners(value);
+                UpdatePracticeActionButtons();
                 ShowInteractionFeedback(
                     $"타일 {value} 선택. 함께 교환할 청록색 타일을 하나 고르세요.");
                 RefreshBoard();
@@ -404,7 +417,9 @@ namespace TilePuzzle
             {
                 ShowAllExchangeCandidates();
                 firstExchangeValue = 0;
+                secondExchangeValue = 0;
                 selectedValues.Clear();
+                UpdatePracticeActionButtons();
                 ShowInteractionFeedback("첫 번째 선택을 취소했습니다.");
                 RefreshBoard();
                 return;
@@ -418,13 +433,36 @@ namespace TilePuzzle
                 return;
             }
 
+            if (secondExchangeValue > 0)
+            {
+                selectedValues.Remove(secondExchangeValue);
+            }
+            secondExchangeValue = value;
+            selectedValues.Add(value);
+            ShowInteractionFeedback(
+                "두 타일을 선택했습니다. 숫자를 교환합니다.");
+            ExecuteSelectedExchange();
+        }
+
+        public void ExecuteSelectedExchange()
+        {
+            bool exchangeTopic =
+                activeTopic == PuzzleTutorialTopic.NumberExchange
+                || (activeTopic == PuzzleTutorialTopic.RewardTile
+                    && rewardExchangeUnlocked);
+            if (!exchangeTopic || !HasPendingExchange)
+            {
+                return;
+            }
+
             if (!HardModeSpecialActions.TryExchangeValues(
                     boardModel.Tiles,
                     boardModel.GridSize,
                     firstExchangeValue,
-                    value,
-                    0,
-                    out NumberExchangeResult result))
+                    secondExchangeValue,
+                    runtime?.RewardTileValue ?? 0,
+                    out NumberExchangeResult result,
+                    false))
             {
                 ShowInteractionFeedback("이 조합은 해결 가능성을 유지할 수 없습니다.");
                 return;
@@ -432,26 +470,63 @@ namespace TilePuzzle
 
             boardModel.Load(boardModel.GridSize, result.Board);
             selectedValues.Clear();
-            candidateIndices.Clear();
             firstExchangeValue = 0;
+            secondExchangeValue = 0;
+            exchangeInputArmed = false;
+            ShowAllExchangeCandidates();
             ShowInteractionFeedback(
                 result.UsedCorrection
-                    ? "교환 완료! 결과를 본 뒤 새로운 무작위 보드에서 계속 교환합니다."
-                    : "교환 완료! 잠시 뒤 새로운 무작위 보드에서 계속 교환합니다.");
-            ScheduleRepeatPracticeReset(
-                activeTopic == PuzzleTutorialTopic.RewardTile
-                || activeTopic == PuzzleTutorialTopic.NumberExchange);
+                    ? "교환 완료! 현재 배치를 유지하며 안전한 교환 조합을 다시 표시했습니다."
+                    : "교환 완료! 현재 배치 그대로 다른 타일도 계속 교환할 수 있습니다.");
+            UpdatePracticeActionButtons();
             RefreshBoard();
         }
 
         private void HandleJumpPractice(int logicalIndex)
         {
-            if (!candidateIndices.Contains(logicalIndex)
+            if (!jumpInputArmed)
+            {
+                ShowInteractionFeedback(
+                    "아래 점프 버튼을 먼저 누르면 타일을 선택할 수 있습니다.");
+                return;
+            }
+
+            if (!candidateIndices.Contains(logicalIndex))
+            {
+                ShowInteractionFeedback("초록색 점프 후보를 선택하세요.");
+                return;
+            }
+
+            if (selectedJumpIndex == logicalIndex)
+            {
+                selectedJumpIndex = -1;
+                selectedValues.Clear();
+                ShowInteractionFeedback("점프 타일 선택을 취소했습니다.");
+                UpdatePracticeActionButtons();
+                RefreshBoard();
+                return;
+            }
+
+            selectedJumpIndex = logicalIndex;
+            selectedValues.Clear();
+            selectedValues.Add(boardModel.Tiles[logicalIndex]);
+            ShowInteractionFeedback(
+                "선택한 타일을 빈칸으로 점프합니다.");
+            ExecuteSelectedJump();
+        }
+
+        public void ExecuteSelectedJump()
+        {
+            int logicalIndex = selectedJumpIndex;
+            if (activeTopic != PuzzleTutorialTopic.Jump
+                || !HasPendingJump
+                || !candidateIndices.Contains(logicalIndex)
                 || !HardModeSpecialActions.TryApplyJump(
                     boardModel.Tiles,
                     boardModel.GridSize,
                     logicalIndex,
-                    out int[] jumpedBoard))
+                    out int[] jumpedBoard,
+                    false))
             {
                 ShowInteractionFeedback("청록색 점프 후보를 선택하세요.");
                 return;
@@ -459,10 +534,13 @@ namespace TilePuzzle
 
             int value = boardModel.Tiles[logicalIndex];
             boardModel.Load(boardModel.GridSize, jumpedBoard);
-            candidateIndices.Clear();
+            selectedJumpIndex = -1;
+            jumpInputArmed = false;
+            selectedValues.Clear();
+            PrepareJumpCandidates();
             ShowInteractionFeedback(
-                $"타일 {value}을 빈칸으로 점프했습니다. 새 점프 체험을 자동 준비합니다.");
-            ScheduleRepeatPracticeReset(false);
+                $"타일 {value}을 빈칸으로 점프했습니다. 현재 배치 그대로 계속 점프할 수 있습니다.");
+            UpdatePracticeActionButtons();
             RefreshBoard();
         }
 
@@ -472,52 +550,18 @@ namespace TilePuzzle
             candidateIndices.Clear();
             exchangePartnersByValue.Clear();
             firstExchangeValue = 0;
+            secondExchangeValue = 0;
             int count = boardModel.CellCount;
             for (int first = 1; first < count; first++)
             {
                 for (int second = first + 1; second < count; second++)
                 {
-                    if (!HardModeSpecialActions.TryExchangeValues(
-                            boardModel.Tiles,
-                            boardModel.GridSize,
-                            first,
-                            second,
-                            runtime?.RewardTileValue ?? 0,
-                            out _))
-                    {
-                        continue;
-                    }
-
+                    // In unlimited practice, any two numbered tiles can be paired.
+                    // The atomic exchange applies a solvability-preserving correction.
                     AddExchangePartners(first, second);
                 }
             }
             ShowAllExchangeCandidates();
-        }
-
-        private void ScheduleRepeatPracticeReset(bool continueExchange)
-        {
-            continueExchangeAfterReset = continueExchange;
-            repeatPracticeResetRemaining = RepeatPracticeResetDelay;
-        }
-
-        private void CompleteRepeatPracticeReset()
-        {
-            if (continueExchangeAfterReset
-                && LoadRandomExchangePracticeBoard(boardModel.GridSize))
-            {
-                repeatPracticeResetRemaining = 0f;
-                continueExchangeAfterReset = false;
-                ShowInteractionFeedback(
-                    "새 무작위 교환 보드를 준비했습니다. 자유롭게 계속 교환해 보세요.");
-                RefreshBoard();
-                return;
-            }
-
-            PuzzleTutorialTopic topicToRestart = activeTopic;
-            continueExchangeAfterReset = false;
-            ShowTopic(topicToRestart, config, boardModel.GridSize);
-            ShowInteractionFeedback(
-                "새 4×4 연습 보드를 준비했습니다. 계속 체험해 보세요.");
         }
 
         private bool LoadRandomExchangePracticeBoard(int gridSize)
@@ -603,22 +647,102 @@ namespace TilePuzzle
                 }
 
                 List<int> candidates =
-                    HardModeSpecialActions.GetSolvableJumpCandidates(board, gridSize);
+                    HardModeSpecialActions.GetSolvableJumpCandidates(
+                        board, gridSize, false);
                 if (candidates.Count == 0)
                 {
                     continue;
                 }
 
                 boardModel.Load(gridSize, board);
-                candidateIndices.Clear();
-                for (int index = 0; index < candidates.Count; index++)
-                {
-                    candidateIndices.Add(candidates[index]);
-                }
+                PrepareJumpCandidates(candidates);
                 RememberRandomPracticeBoard(board);
                 return true;
             }
             return false;
+        }
+
+        private void PrepareJumpCandidates(IReadOnlyList<int> candidates = null)
+        {
+            selectedJumpIndex = -1;
+            selectedValues.Clear();
+            candidateIndices.Clear();
+            IReadOnlyList<int> safeCandidates = candidates
+                ?? HardModeSpecialActions.GetSolvableJumpCandidates(
+                    boardModel.Tiles,
+                    boardModel.GridSize,
+                    false);
+            for (int index = 0; index < safeCandidates.Count; index++)
+            {
+                candidateIndices.Add(safeCandidates[index]);
+            }
+        }
+
+        public void BeginExchangeSelection()
+        {
+            bool exchangeTopic =
+                activeTopic == PuzzleTutorialTopic.NumberExchange
+                || (activeTopic == PuzzleTutorialTopic.RewardTile
+                    && rewardExchangeUnlocked);
+            if (!exchangeTopic || candidateIndices.Count == 0)
+            {
+                return;
+            }
+
+            exchangeInputArmed = true;
+            jumpInputArmed = false;
+            firstExchangeValue = 0;
+            secondExchangeValue = 0;
+            selectedValues.Clear();
+            ShowAllExchangeCandidates();
+            ShowInteractionFeedback(
+                "교환할 첫 번째 타일과 두 번째 타일을 차례로 누르세요.");
+            UpdatePracticeActionButtons();
+            RefreshBoard();
+        }
+
+        public void BeginJumpSelection()
+        {
+            if (activeTopic != PuzzleTutorialTopic.Jump
+                || candidateIndices.Count == 0)
+            {
+                return;
+            }
+
+            jumpInputArmed = true;
+            exchangeInputArmed = false;
+            selectedJumpIndex = -1;
+            selectedValues.Clear();
+            ShowInteractionFeedback(
+                "빈칸으로 이동할 점프 후보 타일을 누르세요.");
+            UpdatePracticeActionButtons();
+            RefreshBoard();
+        }
+
+        private void UpdatePracticeActionButtons()
+        {
+            bool showExchange =
+                activeTopic == PuzzleTutorialTopic.NumberExchange
+                || (activeTopic == PuzzleTutorialTopic.RewardTile
+                    && rewardExchangeUnlocked);
+            if (exchangeActionButton != null)
+            {
+                exchangeActionButton.gameObject.SetActive(showExchange);
+                exchangeActionButton.interactable =
+                    showExchange
+                    && candidateIndices.Count > 0
+                    && !exchangeInputArmed;
+            }
+
+            bool showJump = activeTopic == PuzzleTutorialTopic.Jump;
+            if (jumpActionButton != null)
+            {
+                jumpActionButton.gameObject.SetActive(showJump);
+                jumpActionButton.interactable =
+                    showJump
+                    && candidateIndices.Count > 0
+                    && !jumpInputArmed;
+            }
         }
 
         private bool IsSuitableRandomPracticeBoard(IReadOnlyList<int> board)
@@ -727,16 +851,19 @@ namespace TilePuzzle
                               || (activeTopic == PuzzleTutorialTopic.RewardTile
                                   && rewardExchangeUnlocked);
             bool isJump = activeTopic == PuzzleTutorialTopic.Jump;
+            bool specialInputArmed =
+                (isExchange && exchangeInputArmed)
+                || (isJump && jumpInputArmed);
             TilePresentationState[] presentation = HardModePresentationBuilder.Build(
                 boardModel.Tiles,
                 boardModel.GridSize,
                 boardModel.EmptyIndex,
                 runtime,
                 runtime.Phase != HardGamePhase.Rotating,
-                isExchange || isJump,
+                specialInputArmed,
                 selectedValues,
                 null,
-                candidateIndices,
+                specialInputArmed ? candidateIndices : null,
                 isExchange || isJump);
             boardView.RefreshPresentation(
                 boardModel.Tiles, presentation, runtime.VisualQuarterTurns);
@@ -749,7 +876,8 @@ namespace TilePuzzle
                 return;
             }
 
-            if (interactionFeedbackRemaining > 0f
+            if (activeTopic != PuzzleTutorialTopic.Blind
+                && interactionFeedbackRemaining > 0f
                 && !string.IsNullOrWhiteSpace(interactionFeedback))
             {
                 captionText.text = interactionFeedback;
@@ -787,20 +915,26 @@ namespace TilePuzzle
                     break;
                 case PuzzleTutorialTopic.RewardTile:
                     captionText.text = rewardExchangeUnlocked
-                        ? (firstExchangeValue > 0
+                        ? (!exchangeInputArmed
+                            ? "아래 교환 버튼을 누른 뒤 교환할 타일 두 개를 고르세요."
+                            : firstExchangeValue > 0
                             ? $"타일 {firstExchangeValue}과 교환할 청록색 타일을 고르세요."
-                            : "보상 획득! 청록색으로 표시된 여러 타일 중 두 개를 고르세요.")
-                        : "노란 ↔ 타일을 정답 칸으로 옮기면 숫자 교환이 열립니다.";
+                            : "교환할 첫 번째 청록색 타일을 고르세요.")
+                        : "노란 선물상자 타일을 정답 칸으로 옮기면 숫자 교환이 열립니다.";
                     break;
                 case PuzzleTutorialTopic.NumberExchange:
-                    captionText.text = exchangePartnersByValue.Count > 0
-                        ? "청록색으로 표시된 여러 타일 중 교환할 두 개를 고르세요."
-                        : "현재 연습 배치에서 안전한 교환 조합을 찾지 못했습니다.";
+                    captionText.text = !exchangeInputArmed
+                        ? "아래 교환 버튼을 누른 뒤 교환할 타일 두 개를 고르세요."
+                        : firstExchangeValue > 0
+                            ? $"타일 {firstExchangeValue}과 교환할 청록색 타일을 고르세요."
+                            : "교환할 첫 번째 청록색 타일을 고르세요.";
                     break;
                 case PuzzleTutorialTopic.Jump:
-                    captionText.text = candidateIndices.Count > 0
-                        ? "청록색 후보 하나를 누르면 현재 빈칸으로 바로 점프합니다."
-                        : "점프 결과를 보여준 뒤 새 체험을 준비합니다.";
+                    captionText.text = !jumpInputArmed
+                        ? "아래 점프 버튼을 누른 뒤 빈칸으로 옮길 타일을 고르세요."
+                        : candidateIndices.Count > 0
+                        ? "청록색 점프 후보 하나를 누르세요."
+                        : "현재 배치에는 해결 가능한 점프 후보가 없습니다.";
                     break;
             }
         }
@@ -810,6 +944,23 @@ namespace TilePuzzle
             interactionFeedback = message ?? string.Empty;
             interactionFeedbackRemaining = 2.4f;
             RefreshCaption();
+        }
+
+        private void ConfigureCaptionLayout()
+        {
+            if (captionText == null)
+            {
+                return;
+            }
+            RectTransform rect = captionText.rectTransform;
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, 480f);
+            rect.sizeDelta = new Vector2(720f, 90f);
+            captionText.alignment = TextAnchor.MiddleCenter;
+            captionText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            captionText.verticalOverflow = VerticalWrapMode.Truncate;
         }
 
         private static int[] CreatePracticeBoard(

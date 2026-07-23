@@ -41,7 +41,8 @@ namespace TilePuzzle
         [SerializeField] private Button fullBoardPreviewPerkButton;
         [SerializeField] private Button extraTimePerkButton;
         [FormerlySerializedAs("jumpChargePerkButton")]
-        [SerializeField] private Button startBonusInfoButton;
+        [FormerlySerializedAs("startBonusInfoButton")]
+        [SerializeField] private Button rewardBoxInfoPanel;
         [SerializeField] private Button blindRuleButton;
         [SerializeField] private Button fogRuleButton;
         [SerializeField] private Button undoRuleButton;
@@ -295,7 +296,7 @@ namespace TilePuzzle
         {
             if (startPerkOverlay != null)
             {
-                ConfigureAutomaticStartBonusPanel();
+                ConfigureRewardBoxInfoPanel();
                 startPerkOverlay.transform.SetAsLastSibling();
                 startPerkOverlay.SetActive(visible);
             }
@@ -315,7 +316,7 @@ namespace TilePuzzle
             HardRuleModifier availableRules,
             float calculatedTimeLimit)
         {
-            ConfigureAutomaticStartBonusPanel();
+            ConfigureRewardBoxInfoPanel();
             SetRuleButton(blindRuleButton, HardRuleModifier.Blind,
                 selectedRules, availableRules);
             SetRuleButton(fogRuleButton, HardRuleModifier.Fog,
@@ -579,7 +580,7 @@ namespace TilePuzzle
             }
         }
 
-        private void ConfigureAutomaticStartBonusPanel()
+        private void ConfigureRewardBoxInfoPanel()
         {
             if (fullBoardPreviewPerkButton != null)
             {
@@ -589,26 +590,29 @@ namespace TilePuzzle
             {
                 extraTimePerkButton.gameObject.SetActive(false);
             }
-            if (startBonusInfoButton != null)
+            if (rewardBoxInfoPanel != null)
             {
-                startBonusInfoButton.gameObject.SetActive(true);
-                startBonusInfoButton.interactable = false;
+                rewardBoxInfoPanel.gameObject.SetActive(true);
+                rewardBoxInfoPanel.interactable = false;
                 RectTransform infoRect =
-                    startBonusInfoButton.GetComponent<RectTransform>();
+                    rewardBoxInfoPanel.GetComponent<RectTransform>();
                 if (infoRect != null)
                 {
                     infoRect.anchoredPosition = new Vector2(0f, -65f);
-                    infoRect.sizeDelta = new Vector2(700f, 75f);
+                    infoRect.sizeDelta = new Vector2(740f, 105f);
                 }
                 Text infoText =
-                    startBonusInfoButton.GetComponentInChildren<Text>(true);
+                    rewardBoxInfoPanel.GetComponentInChildren<Text>(true);
                 if (infoText != null)
                 {
-                    infoText.text = "점프권 1회 제공";
+                    infoText.text =
+                        "노란 선물상자는 이동 후에도 상자 표시가 유지됩니다.\n"
+                        + "정답 위치에 맞히면 숫자 교환 1회를 획득합니다.";
+                    infoText.color = new Color32(74, 44, 0, 255);
                 }
-                ColorBlock colors = startBonusInfoButton.colors;
-                colors.disabledColor = new Color32(54, 138, 92, 255);
-                startBonusInfoButton.colors = colors;
+                ColorBlock colors = rewardBoxInfoPanel.colors;
+                colors.disabledColor = new Color32(255, 216, 64, 255);
+                rewardBoxInfoPanel.colors = colors;
             }
 
             Text title = startPerkOverlay != null
@@ -617,7 +621,7 @@ namespace TilePuzzle
                 : null;
             if (title != null)
             {
-                title.text = "시작 보너스";
+                title.text = "노란 보상 상자";
             }
             if (hardSetupSummaryText != null)
             {

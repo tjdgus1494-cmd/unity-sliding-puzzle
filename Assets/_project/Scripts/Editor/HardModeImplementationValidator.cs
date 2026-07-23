@@ -11,7 +11,7 @@ namespace TilePuzzle.Editor
     {
         public static void ValidateFromCommandLine()
         {
-            ValidateAutomaticStartBonus();
+            ValidateNoAutomaticStartBonus();
             ValidateOfficialDifficultyPresets();
             ValidateStageOneAndNormalRegression();
             ValidateStageTwoPresentationRules();
@@ -20,7 +20,7 @@ namespace TilePuzzle.Editor
             Debug.Log("[HardModeImplementationValidator] PASS: stages 1-4 and Normal regression.");
         }
 
-        private static void ValidateAutomaticStartBonus()
+        private static void ValidateNoAutomaticStartBonus()
         {
             FieldInfo bonusField = typeof(GameFlowController).GetField(
                 "HardStartBonus",
@@ -28,16 +28,16 @@ namespace TilePuzzle.Editor
             Require(bonusField != null
                     && bonusField.IsLiteral
                     && Convert.ToInt32(bonusField.GetRawConstantValue())
-                    == (int)HardStartPerk.JumpCharge,
-                "Every Hard run must automatically start with one jump charge.");
+                    == (int)HardStartPerk.None,
+                "Hard runs must not automatically grant a jump charge.");
 
             RuntimeHardModeConfig config =
                 new HardModeConfig().CreateRuntimeSnapshot();
             var runtime = new HardModeRuntime();
             runtime.Initialize(config, 4, 20260723, HardRuleModifier.Blind);
-            Require(runtime.SelectStartPerk(HardStartPerk.JumpCharge)
-                    && runtime.JumpUses == 1,
-                "The automatic Hard start bonus must grant exactly one jump use.");
+            Require(runtime.SelectStartPerk(HardStartPerk.None)
+                    && runtime.JumpUses == 0,
+                "The Hard setup reward-box guide must not grant a jump use.");
         }
 
         private static void ValidateOfficialDifficultyPresets()
@@ -534,12 +534,33 @@ namespace TilePuzzle.Editor
                 "Reward tile must begin as an incorrect non-empty tile.");
             runtime.SelectStartPerk(HardStartPerk.JumpCharge);
             runtime.Tick(config.FullBoardPreviewDuration);
+            int rewardValue = runtime.RewardTileValue;
+            int rewardIndex = Array.IndexOf(board, rewardValue);
+            int wrongDestination = rewardValue == 1 ? 1 : 0;
+            Require(!runtime.NotifyNormalMove(rewardValue, wrongDestination),
+                "Moving the reward tile before its answer slot must not grant the reward.");
+            TilePresentationState[] pendingRewardPresentation =
+                HardModePresentationBuilder.Build(
+                    board, 3, Array.IndexOf(board, 0), runtime, true);
+            Require(pendingRewardPresentation[rewardIndex].RewardHighlighted
+                    && pendingRewardPresentation[rewardIndex].ImmediateUndoBlocked,
+                "A moved, unclaimed reward must keep its gift marker while showing "
+                + "the red immediate-undo state.");
+            int otherValue = board[0] != rewardValue ? board[0] : board[1];
+            runtime.NotifyNormalMove(otherValue, -1);
             Require(runtime.NotifyNormalMove(
-                        runtime.RewardTileValue, runtime.RewardTileValue - 1)
+                        rewardValue, rewardValue - 1)
                     && runtime.ExchangeUses == 1,
                 "Reward tile did not grant exactly one exchange use.");
+            TilePresentationState[] claimedRewardPresentation =
+                HardModePresentationBuilder.Build(
+                    board, 3, Array.IndexOf(board, 0), runtime, true);
+            Require(!claimedRewardPresentation[rewardIndex].RewardHighlighted
+                    && !claimedRewardPresentation[rewardIndex].ImmediateUndoBlocked
+                    && runtime.ImmediateUndoBlockedTileValue == 0,
+                "A claimed reward must lose the gift marker and return to a normal tile.");
             Require(!runtime.NotifyNormalMove(
-                        runtime.RewardTileValue, runtime.RewardTileValue - 1)
+                        rewardValue, rewardValue - 1)
                     && runtime.ExchangeUses == 1,
                 "Reward tile granted more than one exchange use.");
             Require(runtime.BeginJump() && runtime.CompleteJump()

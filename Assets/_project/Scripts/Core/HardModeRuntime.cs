@@ -216,6 +216,9 @@ namespace TilePuzzle
             {
                 RewardGranted = true;
                 ExchangeUses++;
+                // A claimed reward becomes an ordinary tile immediately.
+                // Do not leave the just-completed tile in the red undo-lock state.
+                lastNormalMovedTileValue = 0;
                 PresentationRevision++;
                 return true;
             }

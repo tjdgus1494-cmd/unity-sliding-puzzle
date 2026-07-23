@@ -525,7 +525,7 @@ namespace TilePuzzle
                 case PuzzleTutorialTopic.Rotation:
                     return "화면만 0°와 90° 사이로 전환됩니다.";
                 case PuzzleTutorialTopic.RewardTile:
-                    return "노란 ↔ 타일을 맞힌 뒤 두 숫자를 직접 교환합니다.";
+                    return "노란 선물상자 타일을 맞힌 뒤 두 숫자를 직접 교환합니다.";
                 case PuzzleTutorialTopic.NumberExchange:
                     return "두 숫자를 교환하며 해결 가능성을 유지합니다.";
                 case PuzzleTutorialTopic.Jump:

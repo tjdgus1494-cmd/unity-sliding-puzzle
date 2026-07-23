@@ -266,7 +266,7 @@ namespace TilePuzzle.Editor
                 "remainingTimeText", "hardStatusText", "exchangeButton",
                 "jumpButton", "specialCancelButton", "specialConfirmButton", "startPerkOverlay",
                 "hardDifficultyText", "officialRulesText",
-                "startBonusInfoButton",
+                "rewardBoxInfoPanel",
                 "blindRuleButton", "fogRuleButton", "undoRuleButton", "rotationRuleButton",
                 "balanceRuleTitleText", "hardSetupSummaryText", "hardSetupConfirmButton",
                 "ruleToastText", "balanceGuidePreviewButton",
@@ -274,7 +274,8 @@ namespace TilePuzzle.Editor
                 "backConfirmationPanel", "backConfirmButton", "backCancelButton");
             RequireDescendant(game.transform, "HardModeHud", GameScenePath);
             RequireDescendant(game.transform, "StartPerkOverlay", GameScenePath);
-            RequireDescendant(game.transform, "StartBonusInfoButton", GameScenePath);
+            RequireDescendant(game.transform, "RewardBoxInfoPanel", GameScenePath);
+            RequireNoDescendant(game.transform, "StartBonusInfoButton", GameScenePath);
             RequireDescendant(game.transform, "HardRuleGuidePanel", GameScenePath);
             RequireDescendant(game.transform, "BackConfirmationPanel", GameScenePath);
             RequireNoDescendant(game.transform, "SelectedPerkText", GameScenePath);
@@ -288,6 +289,20 @@ namespace TilePuzzle.Editor
             RequireNoDescendant(game.transform, "RankingButton", GameScenePath);
             RequireNoDescendant(game.transform, "RewardGuideText", GameScenePath);
             var serializedGameScreen = new SerializedObject(game);
+            Button rewardBoxInfo =
+                serializedGameScreen.FindProperty("rewardBoxInfoPanel")
+                    ?.objectReferenceValue as Button;
+            Text rewardBoxText =
+                rewardBoxInfo != null
+                    ? rewardBoxInfo.GetComponentInChildren<Text>(true)
+                    : null;
+            Require(rewardBoxInfo != null
+                    && !rewardBoxInfo.interactable
+                    && rewardBoxText != null
+                    && rewardBoxText.text.Contains("노란 선물상자")
+                    && rewardBoxText.text.Contains("숫자 교환 1회"),
+                GameScenePath + "/RewardBoxInfoPanel",
+                "Hard setup must explain the yellow reward box instead of a jump bonus.");
             PuzzleBoardView board = serializedGameScreen.FindProperty("boardView")
                 ?.objectReferenceValue as PuzzleBoardView;
             Require(board != null, GameScenePath + "/GameScreenController.boardView",
@@ -374,7 +389,7 @@ namespace TilePuzzle.Editor
                 "mainMenuButton", "hardModeHud", "gameModeText", "remainingTimeText",
                 "hardStatusText", "exchangeButton", "jumpButton", "specialCancelButton",
                 "specialConfirmButton", "startPerkOverlay", "hardDifficultyText",
-                "officialRulesText", "startBonusInfoButton", "blindRuleButton",
+                "officialRulesText", "rewardBoxInfoPanel", "blindRuleButton",
                 "fogRuleButton", "undoRuleButton", "rotationRuleButton",
                 "balanceRuleTitleText", "hardSetupSummaryText", "hardSetupConfirmButton",
                 "ruleToastText", "balanceGuidePreviewButton",
@@ -397,8 +412,14 @@ namespace TilePuzzle.Editor
             ValidateReferences(prefab.GetComponentInChildren<PuzzleBoardView>(true),
                 "boardPanel", "gridLayout", "tilePrefab");
             TileView tile = prefab.GetComponentInChildren<TileView>(true);
-            ValidateReferences(tile, "backgroundImage", "numberText", "button");
+            ValidateReferences(
+                tile, "backgroundImage", "numberText", "button",
+                "rewardGiftBackground");
             ValidateTileNumberText(tile);
+            if (path == TilePrefabPath)
+            {
+                ValidateRewardTileGiftBackground(tile);
+            }
             ValidateReferences(prefab.GetComponentInChildren<RankingRowView>(true),
                 "background", "currentPlayerOutline", "rankText", "moveCountText",
                 "clearTimeText", "playerIdText");
@@ -1209,6 +1230,79 @@ namespace TilePuzzle.Editor
                 "Tile numbers must use Legacy Text Best Fit for two-digit 5x5 values.");
         }
 
+        private static void ValidateRewardTileGiftBackground(TileView tile)
+        {
+            if (tile == null)
+            {
+                return;
+            }
+
+            var serializedTile = new SerializedObject(tile);
+            GameObject giftBackground =
+                serializedTile.FindProperty("rewardGiftBackground")
+                    ?.objectReferenceValue as GameObject;
+            Image[] giftShapes = giftBackground != null
+                ? giftBackground.GetComponentsInChildren<Image>(true)
+                : Array.Empty<Image>();
+            bool shapesDoNotBlockInput = true;
+            for (int index = 0; index < giftShapes.Length; index++)
+            {
+                shapesDoNotBlockInput &= !giftShapes[index].raycastTarget;
+            }
+            Require(giftBackground != null
+                    && !giftBackground.activeSelf
+                    && giftShapes.Length >= 5
+                    && shapesDoNotBlockInput
+                    && tile.GetComponent<Outline>() == null,
+                TilePrefabPath + "/rewardGiftBackground",
+                "Reward tile must use a non-blocking gift-box background, "
+                + "stay hidden by default, and have no outline.");
+            if (giftBackground == null)
+            {
+                return;
+            }
+
+            GameObject instance = UnityEngine.Object.Instantiate(tile.gameObject);
+            try
+            {
+                TileView instanceTile = instance.GetComponent<TileView>();
+                var instanceSerialized = new SerializedObject(instanceTile);
+                GameObject instanceGift =
+                    instanceSerialized.FindProperty("rewardGiftBackground")
+                        ?.objectReferenceValue as GameObject;
+                Image instanceBackground =
+                    instanceSerialized.FindProperty("backgroundImage")
+                        ?.objectReferenceValue as Image;
+                Text instanceNumber =
+                    instanceSerialized.FindProperty("numberText")
+                        ?.objectReferenceValue as Text;
+                instanceTile.SetPresentation(
+                    11,
+                    new TilePresentationState(
+                        true, false, true, rewardHighlighted: true));
+                Require(instanceGift != null
+                        && instanceGift.activeSelf
+                        && instanceBackground != null
+                        && instanceBackground.color.r >= 0.99f
+                        && instanceBackground.color.g >= 0.8f
+                        && instanceNumber != null
+                        && instanceNumber.text == "11"
+                        && !instanceNumber.text.Contains("↔"),
+                    TilePrefabPath + "/rewardGiftBackground/reward",
+                    "Reward presentation must show a bright gift background "
+                    + "and a plain number without the exchange symbol.");
+                instanceTile.SetPresentation(
+                    11, TilePresentationState.Normal(true));
+                Require(instanceGift != null && !instanceGift.activeSelf,
+                    TilePrefabPath + "/rewardGiftBackground/normal",
+                    "Normal presentation must hide the gift background.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(instance);
+            }
+        }
+
         private static void ValidateRankingReferences(RankingScreenController ranking)
         {
             ValidateReferences(ranking, "currentPlayerIdText", "moveSortButton", "timeSortButton",
@@ -1255,7 +1349,12 @@ namespace TilePuzzle.Editor
 
             HardRuleGuideDemoController demo = serialized.FindProperty("demoController")
                 ?.objectReferenceValue as HardRuleGuideDemoController;
-            ValidateReferences(demo, "boardView", "captionText");
+            ValidateReferences(
+                demo,
+                "boardView",
+                "captionText",
+                "exchangeActionButton",
+                "jumpActionButton");
             if (demo != null)
             {
                 var demoSerialized = new SerializedObject(demo);

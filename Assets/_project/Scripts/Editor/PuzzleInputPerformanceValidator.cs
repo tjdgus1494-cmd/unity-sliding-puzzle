@@ -19,7 +19,8 @@ namespace TilePuzzle.Editor
             }
             Debug.Log(
                 "[PuzzleInputPerformanceValidator] PASS: 3x3/4x4/5x5 rapid input, "
-                + "two-cell diff refresh, stable layout, and zero play-time spawning.");
+                + "pointer-down dispatch, two-cell diff refresh, stable layout, "
+                + "and zero play-time spawning.");
         }
 
         private static void ValidateRapidMoves(int gridSize)
@@ -38,6 +39,18 @@ namespace TilePuzzle.Editor
                 var model = new PuzzleBoardModel();
                 model.Load(gridSize, solved);
                 view.Refresh(model.Tiles, true);
+
+                TileView[] renderedTiles =
+                    view.GetComponentsInChildren<TileView>(true);
+                Require(renderedTiles.Length == gridSize * gridSize,
+                    $"{gridSize}x{gridSize} tile views are incomplete.");
+                int directPressCount = 0;
+                renderedTiles[0].Clicked += _ => directPressCount++;
+                renderedTiles[0].OnPointerDown(null);
+                renderedTiles[0].OnSubmit(null);
+                Require(directPressCount == 2,
+                    $"{gridSize}x{gridSize} tile input must react on pointer-down "
+                    + "and keyboard submit without waiting for Button.onClick.");
 
                 int spawned = view.SpawnedTileCount;
                 int layoutRevision = view.LayoutRevision;

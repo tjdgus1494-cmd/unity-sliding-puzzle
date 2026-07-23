@@ -141,12 +141,10 @@ namespace TilePuzzle
                 if (record.gameMode == GameMode.Hard)
                 {
                     string exchange = record.numberExchangeUsed ? "사용" : "미사용";
-                    string jump = record.jumpUsed ? "사용" : "미사용";
                     progressionText.text =
                         $"{GameDifficultyCatalog.GetDisplayName(record.gameDifficulty)}\n"
                         + $"하드 규칙: {GetRuleSummary(record.selectedHardRules)}\n"
-                        + $"시작 보너스: {GetPerkName(record.selectedStartPerk)} | "
-                        + $"교환 {exchange} | 점프 {jump}\n{nextStageMessage}";
+                        + $"보상 상자 교환: {exchange}\n{nextStageMessage}";
                 }
                 else
                 {
@@ -162,17 +160,6 @@ namespace TilePuzzle
             if (label != null)
             {
                 label.text = $"{nextStage.DisplayName} 도전";
-            }
-        }
-
-        private static string GetPerkName(HardStartPerk perk)
-        {
-            switch (perk)
-            {
-                case HardStartPerk.FullBoardPreview: return "추가 보너스 없음";
-                case HardStartPerk.ExtraTime: return "시간 +15초";
-                case HardStartPerk.JumpCharge: return "점프권 1회";
-                default: return "없음";
             }
         }
 

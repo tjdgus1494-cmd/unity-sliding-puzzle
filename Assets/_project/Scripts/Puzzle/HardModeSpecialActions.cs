@@ -23,7 +23,8 @@ namespace TilePuzzle
     {
         public static List<int> GetSolvableJumpCandidates(
             IReadOnlyList<int> board,
-            int gridSize)
+            int gridSize,
+            bool requireProgressImprovement = true)
         {
             var result = new List<int>();
             if (!TryCopyValidBoard(board, gridSize, out int[] source, out int emptyIndex))
@@ -41,7 +42,8 @@ namespace TilePuzzle
 
                 Swap(source, index, emptyIndex);
                 bool valid = PuzzleSolvability.IsSolvable(source, gridSize)
-                             && ImprovesProgress(original, source, gridSize);
+                             && (!requireProgressImprovement
+                                 || ImprovesProgress(original, source, gridSize));
                 Swap(source, index, emptyIndex);
                 if (valid) result.Add(index);
             }
@@ -52,7 +54,8 @@ namespace TilePuzzle
             IReadOnlyList<int> board,
             int gridSize,
             int selectedLogicalIndex,
-            out int[] result)
+            out int[] result,
+            bool requireProgressImprovement = true)
         {
             result = null;
             if (!TryCopyValidBoard(board, gridSize, out int[] copy, out int emptyIndex)
@@ -66,7 +69,8 @@ namespace TilePuzzle
             int[] source = (int[])copy.Clone();
             Swap(copy, selectedLogicalIndex, emptyIndex);
             if (!PuzzleSolvability.IsSolvable(copy, gridSize)
-                || !ImprovesProgress(source, copy, gridSize))
+                || (requireProgressImprovement
+                    && !ImprovesProgress(source, copy, gridSize)))
             {
                 return false;
             }
@@ -81,7 +85,8 @@ namespace TilePuzzle
             int firstValue,
             int secondValue,
             int rewardTileValue,
-            out NumberExchangeResult result)
+            out NumberExchangeResult result,
+            bool requireProgressImprovement = true)
         {
             result = default;
             if (firstValue <= 0 || secondValue <= 0 || firstValue == secondValue
@@ -101,7 +106,8 @@ namespace TilePuzzle
             Swap(copy, firstIndex, secondIndex);
             if (PuzzleSolvability.IsSolvable(copy, gridSize))
             {
-                if (!ImprovesProgress(source, copy, gridSize))
+                if (requireProgressImprovement
+                    && !ImprovesProgress(source, copy, gridSize))
                 {
                     return false;
                 }
@@ -135,11 +141,6 @@ namespace TilePuzzle
                                         + Manhattan(valueB, indexA, gridSize);
                     int distanceDelta = afterDistance - beforeDistance;
 
-                    Swap(copy, indexA, indexB);
-                    bool solvable = PuzzleSolvability.IsSolvable(copy, gridSize);
-                    Swap(copy, indexA, indexB);
-                    if (!solvable) continue;
-
                     if (penalty < bestPenalty
                         || (penalty == bestPenalty && distanceDelta < bestDistanceDelta)
                         || (penalty == bestPenalty && distanceDelta == bestDistanceDelta
@@ -164,7 +165,8 @@ namespace TilePuzzle
             {
                 return false;
             }
-            if (!ImprovesProgress(source, copy, gridSize))
+            if (requireProgressImprovement
+                && !ImprovesProgress(source, copy, gridSize))
             {
                 return false;
             }

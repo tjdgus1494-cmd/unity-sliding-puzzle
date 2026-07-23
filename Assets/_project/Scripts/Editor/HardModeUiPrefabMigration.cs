@@ -82,20 +82,29 @@ namespace TilePuzzle.Editor
                              && FindNamed<Button>(gamePrefab.transform,
                                  "TutorialBlindPracticeButton") != null
                              && FindNamed<Button>(gamePrefab.transform,
-                                 "StartBonusInfoButton") != null
+                                 "TutorialExchangeActionButton") != null
+                             && FindNamed<Button>(gamePrefab.transform,
+                                 "TutorialJumpActionButton") != null
+                             && FindNamed<Button>(gamePrefab.transform,
+                                 "RewardBoxInfoPanel") != null
                              && FindNamed<Button>(gamePrefab.transform,
                                  "FullBoardPreviewPerkButton") == null
                              && FindNamed<Button>(gamePrefab.transform,
                                  "ExtraTimePerkButton") == null
                              && FindNamed<Button>(gamePrefab.transform,
                                  "JumpChargePerkButton") == null
+                             && IsTutorialCaptionAboveBoard(gamePrefab)
                              && FindNamed<Button>(gamePrefab.transform,
                                  "RankingButton") == null;
             bool menuReady = menuPrefab != null
                              && FindNamed<Button>(menuPrefab.transform,
                                  "TutorialExitButton") != null
                              && FindNamed<Button>(menuPrefab.transform,
-                                 "TutorialBlindPracticeButton") != null;
+                                 "TutorialBlindPracticeButton") != null
+                             && FindNamed<Button>(menuPrefab.transform,
+                                 "TutorialExchangeActionButton") != null
+                             && FindNamed<Button>(menuPrefab.transform,
+                                 "TutorialJumpActionButton") != null;
             if (gameReady && menuReady)
             {
                 return;
@@ -369,7 +378,7 @@ namespace TilePuzzle.Editor
 
                 Text perkTitle = EnsureTextClone(textTemplate, overlay, "PerkTitleText",
                     new Vector2(0f, 25f), new Vector2(800f, 55f),
-                    "시작 보너스", 28);
+                    "노란 보상 상자", 28);
                 perkTitle.fontStyle = FontStyle.Bold;
                 Button guidePreview = EnsureButtonClone(buttonTemplate, overlay,
                     "BalanceGuidePreviewButton", new Vector2(-210f, 110f),
@@ -379,14 +388,22 @@ namespace TilePuzzle.Editor
                     new Vector2(380f, 64f), "안내 확인 상태 초기화");
                 DestroyChild(overlay, "FullBoardPreviewPerkButton");
                 DestroyChild(overlay, "ExtraTimePerkButton");
-                RenameChild(overlay, "JumpChargePerkButton", "StartBonusInfoButton");
-                Button startBonusInfo = EnsureButtonClone(buttonTemplate, overlay,
-                    "StartBonusInfoButton", new Vector2(0f, -65f),
-                    new Vector2(700f, 75f), "점프권 1회 제공");
-                startBonusInfo.interactable = false;
-                ColorBlock startBonusColors = startBonusInfo.colors;
-                startBonusColors.disabledColor = new Color32(54, 138, 92, 255);
-                startBonusInfo.colors = startBonusColors;
+                RenameChild(overlay, "StartBonusInfoButton", "RewardBoxInfoPanel");
+                RenameChild(overlay, "JumpChargePerkButton", "RewardBoxInfoPanel");
+                Button rewardBoxInfo = EnsureButtonClone(buttonTemplate, overlay,
+                    "RewardBoxInfoPanel", new Vector2(0f, -65f),
+                    new Vector2(740f, 105f),
+                    "노란 선물상자는 이동 후에도 상자 표시가 유지됩니다.\n"
+                    + "정답 위치에 맞히면 숫자 교환 1회를 획득합니다.");
+                rewardBoxInfo.interactable = false;
+                ColorBlock rewardBoxColors = rewardBoxInfo.colors;
+                rewardBoxColors.disabledColor = new Color32(255, 216, 64, 255);
+                rewardBoxInfo.colors = rewardBoxColors;
+                Text rewardBoxText = rewardBoxInfo.GetComponentInChildren<Text>(true);
+                if (rewardBoxText != null)
+                {
+                    rewardBoxText.color = new Color32(74, 44, 0, 255);
+                }
                 Text setupSummary = EnsureTextClone(textTemplate, overlay,
                     "HardSetupSummaryText", new Vector2(0f, -185f),
                     new Vector2(880f, 100f),
@@ -417,7 +434,7 @@ namespace TilePuzzle.Editor
                 SetReference(controller, "officialRulesText", officialRules);
                 SetReference(controller, "fullBoardPreviewPerkButton", null);
                 SetReference(controller, "extraTimePerkButton", null);
-                SetReference(controller, "startBonusInfoButton", startBonusInfo);
+                SetReference(controller, "rewardBoxInfoPanel", rewardBoxInfo);
                 SetReference(controller, "blindRuleButton", blindRule);
                 SetReference(controller, "fogRuleButton", fogRule);
                 SetReference(controller, "undoRuleButton", undoRule);
@@ -573,7 +590,7 @@ namespace TilePuzzle.Editor
             Button rewardTile = EnsureButtonClone(
                 buttonTemplate, ruleListPage, "GuideRewardTileButton",
                 new Vector2(0f, 125f), new Vector2(620f, 76f),
-                "↔ 노란 보상 타일 체험하기");
+                "노란 선물상자 타일 체험하기");
             Button exchangeAbility = EnsureButtonClone(
                 buttonTemplate, ruleListPage, "GuideExchangeAbilityButton",
                 new Vector2(0f, 25f), new Vector2(620f, 76f),
@@ -629,11 +646,22 @@ namespace TilePuzzle.Editor
 
             Text demoCaption = EnsureTextClone(
                 textTemplate, detailPage, "DemoCaptionText",
-                new Vector2(0f, -255f), new Vector2(720f, 100f),
+                new Vector2(0f, 480f), new Vector2(720f, 90f),
                 "빈칸 옆 타일을 눌러 규칙을 직접 체험하세요.", 23);
             demoCaption.alignment = TextAnchor.MiddleCenter;
             demoCaption.horizontalOverflow = HorizontalWrapMode.Wrap;
             demoCaption.verticalOverflow = VerticalWrapMode.Truncate;
+
+            Button tutorialExchangeAction = EnsureButtonClone(
+                buttonTemplate, detailPage, "TutorialExchangeActionButton",
+                new Vector2(0f, -245f), new Vector2(220f, 54f),
+                "교환");
+            tutorialExchangeAction.gameObject.SetActive(false);
+            Button tutorialJumpAction = EnsureButtonClone(
+                buttonTemplate, detailPage, "TutorialJumpActionButton",
+                new Vector2(0f, -245f), new Vector2(220f, 54f),
+                "점프");
+            tutorialJumpAction.gameObject.SetActive(false);
 
             Button backToList = EnsureButtonClone(
                 buttonTemplate, detailPage, "BackToRuleListButton",
@@ -668,6 +696,10 @@ namespace TilePuzzle.Editor
                 ?? detailPage.gameObject.AddComponent<HardRuleGuideDemoController>();
             SetReference(demoController, "boardView", demoBoardView);
             SetReference(demoController, "captionText", demoCaption);
+            SetReference(
+                demoController, "exchangeActionButton", tutorialExchangeAction);
+            SetReference(
+                demoController, "jumpActionButton", tutorialJumpAction);
 
             Button acknowledge = EnsureButtonClone(
                 buttonTemplate, dialog, "AcknowledgeButton",
@@ -867,6 +899,22 @@ namespace TilePuzzle.Editor
                 }
             }
             return null;
+        }
+
+        private static bool IsTutorialCaptionAboveBoard(GameObject prefab)
+        {
+            Text caption = FindNamed<Text>(prefab.transform, "DemoCaptionText");
+            Transform boardArea = FindNamed<Transform>(
+                prefab.transform, "DemoBoardArea");
+            if (caption == null || boardArea == null)
+            {
+                return false;
+            }
+            RectTransform boardRect = boardArea as RectTransform;
+            return boardRect != null
+                   && caption.rectTransform.anchoredPosition.y
+                   > boardRect.anchoredPosition.y
+                     + boardRect.sizeDelta.y * 0.5f;
         }
     }
 }
