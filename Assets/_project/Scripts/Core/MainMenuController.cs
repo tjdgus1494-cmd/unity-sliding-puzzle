@@ -9,6 +9,9 @@ namespace TilePuzzle
         [SerializeField] private RankingScreenController rankingScreen;
         [SerializeField] private StageConfig rankingStageConfig = new StageConfig();
 
+        private RuntimeStageConfig selectedStage;
+        private GameMode selectedGameMode;
+        private GameDifficulty selectedDifficulty;
         private bool eventsSubscribed;
 
         private void OnEnable()
@@ -31,16 +34,35 @@ namespace TilePuzzle
             }
 
             rankingScreen.CloseWithoutNotification();
+            InitializeStageSelection();
+            MainMenuReturnTarget returnTarget =
+                BackNavigationSession.ConsumeMainMenuTarget();
 
             if (PlayerSession.IsAuthenticatedThisRun && PlayerSession.HasValidPlayerId)
             {
-                ShowAuthenticatedMenu();
+                ShowAuthenticatedMenu(returnTarget == MainMenuReturnTarget.GameSetup);
             }
             else
             {
                 mainMenuScreen.SetContentVisible(false);
                 playerEntryPanel.Show(PlayerSession.PlayerId, PlayerSession.HasValidPlayerId);
             }
+        }
+
+        private void Update()
+        {
+            if (!BackNavigationInput.WasPressedThisFrame())
+            {
+                return;
+            }
+
+            if (rankingScreen != null && rankingScreen.IsVisible)
+            {
+                rankingScreen.Close();
+                return;
+            }
+
+            mainMenuScreen?.TryHandleBackNavigation();
         }
 
         private void SubscribeEvents()
@@ -53,10 +75,13 @@ namespace TilePuzzle
 
             playerEntryPanel.LoginRequested += HandleSavedIdLogin;
             playerEntryPanel.NewIdRequested += HandleNewId;
-            mainMenuScreen.StartRequested += SceneNavigator.LoadGame;
+            playerEntryPanel.LogoutRequested += HandleLogout;
+            mainMenuScreen.StartRequested += OpenGameSetup;
+            mainMenuScreen.GameStartConfirmed += HandleGameStartConfirmed;
             mainMenuScreen.RankingRequested += OpenRanking;
             mainMenuScreen.ReturnToLoginRequested += ReturnToLoginScreen;
-            mainMenuScreen.LogoutRequested += HandleLogout;
+            mainMenuScreen.StageSelected += HandleStageSelected;
+            mainMenuScreen.DifficultySelected += HandleDifficultySelected;
             eventsSubscribed = true;
         }
 
@@ -71,13 +96,16 @@ namespace TilePuzzle
             {
                 playerEntryPanel.LoginRequested -= HandleSavedIdLogin;
                 playerEntryPanel.NewIdRequested -= HandleNewId;
+                playerEntryPanel.LogoutRequested -= HandleLogout;
             }
             if (mainMenuScreen != null)
             {
-                mainMenuScreen.StartRequested -= SceneNavigator.LoadGame;
+                mainMenuScreen.StartRequested -= OpenGameSetup;
+                mainMenuScreen.GameStartConfirmed -= HandleGameStartConfirmed;
                 mainMenuScreen.RankingRequested -= OpenRanking;
                 mainMenuScreen.ReturnToLoginRequested -= ReturnToLoginScreen;
-                mainMenuScreen.LogoutRequested -= HandleLogout;
+                mainMenuScreen.StageSelected -= HandleStageSelected;
+                mainMenuScreen.DifficultySelected -= HandleDifficultySelected;
             }
             eventsSubscribed = false;
         }
@@ -92,22 +120,98 @@ namespace TilePuzzle
 
         private void HandleNewId()
         {
-            PlayerSession.CreateAndAuthenticateNewId();
-            ShowAuthenticatedMenu();
+            PlayerSession.CreateAndSaveNewId();
+            ShowPlayerEntry();
         }
 
-        private void ShowAuthenticatedMenu()
+        private void ShowAuthenticatedMenu(bool showGameSetup = false)
         {
             playerEntryPanel.Hide();
             mainMenuScreen.SetPlayerId(PlayerSession.PlayerId);
+            mainMenuScreen.SetSelectedStage(selectedStage);
+            mainMenuScreen.SetSelectedDifficulty(selectedDifficulty);
             mainMenuScreen.SetContentVisible(true);
+            mainMenuScreen.ShowGameSetup(showGameSetup);
+        }
+
+        private void InitializeStageSelection()
+        {
+            if (!StageSelectionSession.HasSelection)
+            {
+                int fallbackGridSize = rankingStageConfig != null
+                    ? rankingStageConfig.GridSize
+                    : StageCatalog.DefaultStage.GridSize;
+                if (!StageSelectionSession.TrySelectGridSize(fallbackGridSize))
+                {
+                    StageSelectionSession.TrySelectGridSize(StageCatalog.DefaultStage.GridSize);
+                }
+            }
+
+            selectedStage = StageSelectionSession.Current;
+            selectedGameMode = StageSelectionSession.CurrentGameMode;
+            selectedDifficulty = StageSelectionSession.CurrentDifficulty;
+            mainMenuScreen.SetSelectedStage(selectedStage);
+            mainMenuScreen.SetSelectedDifficulty(selectedDifficulty);
+        }
+
+        private void HandleStageSelected(int gridSize)
+        {
+            if (!StageSelectionSession.TrySelectGridSize(gridSize))
+            {
+                Debug.LogError($"Unsupported stage grid size: {gridSize}.");
+                return;
+            }
+
+            selectedStage = StageSelectionSession.Current;
+            mainMenuScreen.SetSelectedStage(selectedStage);
+        }
+
+        private void HandleDifficultySelected(GameDifficulty difficulty)
+        {
+            if (!StageSelectionSession.TrySelectDifficulty(difficulty))
+            {
+                Debug.LogError($"Unsupported difficulty: {difficulty}.");
+                return;
+            }
+
+            selectedDifficulty = StageSelectionSession.CurrentDifficulty;
+            selectedGameMode = StageSelectionSession.CurrentGameMode;
+            mainMenuScreen.SetSelectedDifficulty(selectedDifficulty);
+        }
+
+        private void OpenGameSetup()
+        {
+            if (!PlayerSession.IsAuthenticatedThisRun || !PlayerSession.HasValidPlayerId)
+            {
+                return;
+            }
+
+            mainMenuScreen.SetSelectedStage(selectedStage);
+            mainMenuScreen.SetSelectedDifficulty(selectedDifficulty);
+            mainMenuScreen.ShowGameSetup(true);
+        }
+
+        private void HandleGameStartConfirmed()
+        {
+            if (!PlayerSession.IsAuthenticatedThisRun || !PlayerSession.HasValidPlayerId)
+            {
+                return;
+            }
+            if (!GameDifficultyCatalog.IsImplemented(selectedDifficulty))
+            {
+                return;
+            }
+
+            mainMenuScreen.ShowGameSetup(false);
+            SceneNavigator.LoadGame();
         }
 
         private void OpenRanking()
         {
             rankingScreen.OpenForStage(
-                rankingStageConfig.StageNumber,
-                rankingStageConfig.GridSize);
+                selectedStage.StageNumber,
+                selectedStage.GridSize,
+                selectedDifficulty);
         }
 
         private void HandleLogout()

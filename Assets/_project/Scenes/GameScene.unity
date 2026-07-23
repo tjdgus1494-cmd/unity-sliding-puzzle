@@ -476,7 +476,30 @@ MonoBehaviour:
   stageConfig:
     stageNumber: 1
     gridSize: 3
-    minimumMoveCount: 20
+    shuffleMoveCount: 20
+  hardModeConfig:
+    baseTime3x3: 180
+    baseTime4x4: 300
+    baseTime5x5: 600
+    blindTimeBonus: 15
+    fogTimeBonus: 20
+    undoLockTimeBonus: 5
+    rotationTimeBonus: 15
+    blindEnabled: 1
+    blindTileCount: 3
+    blindChangeInterval: 10
+    movedBlindTileRevealDuration: 1
+    fogEnabled: 1
+    visibleRadius: 1
+    immediateUndoBlocked: 1
+    rotationEnabled: 1
+    rotationInterval: 30
+    rotationWarningDuration: 2
+    rotationAnimationDuration: 0.4
+    fullBoardPreviewDuration: 5
+    startTimeBonus: 15
+    startJumpUses: 1
+    ruleSetVersion: 1
 --- !u!4 &842780260
 Transform:
   m_ObjectHideFlags: 0

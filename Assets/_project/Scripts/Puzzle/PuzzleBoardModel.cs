@@ -3,7 +3,10 @@ using System.Collections.Generic;
 
 namespace TilePuzzle
 {
-    /// <summary>Pure puzzle state and movement rules with no Unity UI dependency.</summary>
+    /// <summary>
+    /// Pure sliding-puzzle state and movement model for any square grid of size 2 or greater.
+    /// Product limits such as the current game's 3x3-to-5x5 range belong to application/UI code.
+    /// </summary>
     public sealed class PuzzleBoardModel
     {
         private int[] tiles = Array.Empty<int>();
@@ -15,21 +18,34 @@ namespace TilePuzzle
 
         public void Load(int gridSize, int[] source)
         {
-            if (gridSize < 2)
-            {
-                throw new ArgumentOutOfRangeException(nameof(gridSize));
-            }
-
-            int expectedCount = gridSize * gridSize;
+            int expectedCount = PuzzleGridDimensions.GetCellCount(gridSize);
             if (source == null || source.Length != expectedCount)
             {
                 throw new ArgumentException("Board data does not match the grid size.", nameof(source));
             }
 
+            bool[] seenValues = new bool[expectedCount];
+            int emptyIndex = -1;
+            for (int index = 0; index < source.Length; index++)
+            {
+                int value = source[index];
+                if (value < 0 || value >= expectedCount || seenValues[value])
+                {
+                    throw new ArgumentException(
+                        "Board data must contain each value exactly once.", nameof(source));
+                }
+
+                seenValues[value] = true;
+                if (value == 0)
+                {
+                    emptyIndex = index;
+                }
+            }
+
             GridSize = gridSize;
             tiles = new int[expectedCount];
             Array.Copy(source, tiles, expectedCount);
-            EmptyIndex = Array.IndexOf(tiles, 0);
+            EmptyIndex = emptyIndex;
 
             if (EmptyIndex < 0)
             {
@@ -66,15 +82,21 @@ namespace TilePuzzle
 
         public bool IsSolved()
         {
-            for (int index = 0; index < CellCount - 1; index++)
+            if (GridSize < 2 || CellCount != GridSize * GridSize)
             {
-                if (tiles[index] != index + 1)
+                return false;
+            }
+
+            for (int index = 0; index < CellCount; index++)
+            {
+                int expectedValue = index == CellCount - 1 ? 0 : index + 1;
+                if (tiles[index] != expectedValue)
                 {
                     return false;
                 }
             }
 
-            return CellCount > 0 && tiles[CellCount - 1] == 0;
+            return true;
         }
 
         public int[] CopyTiles()

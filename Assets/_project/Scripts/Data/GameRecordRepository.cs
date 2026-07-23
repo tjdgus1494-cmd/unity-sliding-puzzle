@@ -89,6 +89,7 @@ namespace TilePuzzle
             }
 
             bool changed = false;
+            int sourceSchemaVersion = record.schemaVersion;
             if (record.stageNumber <= 0)
             {
                 record.stageNumber = 1;
@@ -99,12 +100,149 @@ namespace TilePuzzle
                 record.gridSize = 3;
                 changed = true;
             }
+            if (!System.Enum.IsDefined(typeof(GameMode), record.gameMode))
+            {
+                record.gameMode = GameMode.Normal;
+                changed = true;
+            }
+            if (!System.Enum.IsDefined(typeof(HardStartPerk), record.selectedStartPerk))
+            {
+                record.selectedStartPerk = HardStartPerk.None;
+                changed = true;
+            }
+            if (sourceSchemaVersion < 4)
+            {
+                record.selectedHardRules = record.gameMode == GameMode.Hard
+                    ? HardRuleModifier.All
+                    : HardRuleModifier.None;
+                changed = true;
+            }
+            else
+            {
+                HardRuleModifier normalizedRules =
+                    record.selectedHardRules & HardRuleModifier.All;
+                if (normalizedRules != record.selectedHardRules)
+                {
+                    record.selectedHardRules = normalizedRules;
+                    changed = true;
+                }
+                if (record.gameMode == GameMode.Normal
+                    && record.selectedHardRules != HardRuleModifier.None)
+                {
+                    record.selectedHardRules = HardRuleModifier.None;
+                    changed = true;
+                }
+            }
+            if (sourceSchemaVersion < 5)
+            {
+                MigrateDifficulty(record);
+                changed = true;
+            }
+            else
+            {
+                changed |= NormalizeDifficulty(record);
+            }
             if (record.schemaVersion < GameRecord.CurrentSchemaVersion)
             {
                 record.schemaVersion = GameRecord.CurrentSchemaVersion;
                 changed = true;
             }
             return changed;
+        }
+
+        private static void MigrateDifficulty(GameRecord record)
+        {
+            if (record.gameMode == GameMode.Normal)
+            {
+                record.gameDifficulty = GameDifficulty.Difficulty1;
+                record.isCustomHardSetup = false;
+                record.selectedHardRules = HardRuleModifier.None;
+                return;
+            }
+
+            if (TryGetOfficialHardDifficulty(
+                    record.selectedHardRules, out GameDifficulty difficulty))
+            {
+                record.gameDifficulty = difficulty;
+                record.isCustomHardSetup = false;
+            }
+            else
+            {
+                record.gameDifficulty = GameDifficulty.Difficulty4;
+                record.isCustomHardSetup = true;
+            }
+        }
+
+        private static bool NormalizeDifficulty(GameRecord record)
+        {
+            bool changed = false;
+            if (!GameDifficultyCatalog.IsImplemented(record.gameDifficulty))
+            {
+                MigrateDifficulty(record);
+                return true;
+            }
+
+            if (record.gameMode == GameMode.Normal)
+            {
+                if (record.gameDifficulty != GameDifficulty.Difficulty1)
+                {
+                    record.gameDifficulty = GameDifficulty.Difficulty1;
+                    changed = true;
+                }
+                if (record.isCustomHardSetup)
+                {
+                    record.isCustomHardSetup = false;
+                    changed = true;
+                }
+                return changed;
+            }
+
+            if (record.gameDifficulty == GameDifficulty.Difficulty1)
+            {
+                if (TryGetOfficialHardDifficulty(
+                        record.selectedHardRules, out GameDifficulty inferred))
+                {
+                    record.gameDifficulty = inferred;
+                    record.isCustomHardSetup = false;
+                }
+                else
+                {
+                    record.gameDifficulty = GameDifficulty.Difficulty4;
+                    record.isCustomHardSetup = true;
+                }
+                return true;
+            }
+
+            bool official = GameDifficultyCatalog.IsOfficialRuleSet(
+                record.gameDifficulty, record.selectedHardRules);
+            if (!official && !record.isCustomHardSetup)
+            {
+                record.isCustomHardSetup = true;
+                changed = true;
+            }
+            return changed;
+        }
+
+        private static bool TryGetOfficialHardDifficulty(
+            HardRuleModifier rules,
+            out GameDifficulty difficulty)
+        {
+            for (int value = (int)GameDifficulty.Difficulty2;
+                 value <= (int)GameDifficulty.Difficulty4;
+                 value++)
+            {
+                GameDifficulty candidate = (GameDifficulty)value;
+                if (!GameDifficultyCatalog.IsOfficialRuleSet(candidate, rules))
+                {
+                    continue;
+                }
+
+                difficulty = candidate;
+                return true;
+            }
+
+            difficulty = GameDifficulty.Difficulty4;
+            return false;
         }
 
         private static void SaveRecords(List<GameRecord> records)

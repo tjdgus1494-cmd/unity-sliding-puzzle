@@ -9,21 +9,25 @@ namespace TilePuzzle
         [SerializeField] private Text savedIdText;
         [SerializeField] private Button loginButton;
         [SerializeField] private Button newIdButton;
+        [SerializeField] private Button logoutButton;
         [SerializeField] private Text statusText;
 
         public event Action LoginRequested;
         public event Action NewIdRequested;
+        public event Action LogoutRequested;
 
         private void Awake()
         {
             loginButton?.onClick.AddListener(HandleLoginRequested);
             newIdButton?.onClick.AddListener(HandleNewIdRequested);
+            logoutButton?.onClick.AddListener(HandleLogoutRequested);
         }
 
         private void OnDestroy()
         {
             loginButton?.onClick.RemoveListener(HandleLoginRequested);
             newIdButton?.onClick.RemoveListener(HandleNewIdRequested);
+            logoutButton?.onClick.RemoveListener(HandleLogoutRequested);
         }
 
         public void Show(string savedId, bool canLogin)
@@ -37,10 +41,14 @@ namespace TilePuzzle
             {
                 loginButton.interactable = canLogin;
             }
+            if (logoutButton != null)
+            {
+                logoutButton.interactable = canLogin;
+            }
             if (statusText != null)
             {
                 statusText.text = canLogin
-                    ? "저장된 ID로 로그인하거나 새 ID를 발급할 수 있습니다."
+                    ? "저장된 ID를 확인한 뒤 로그인 버튼을 눌러 주세요."
                     : "새 ID를 발급해 주세요.";
             }
         }
@@ -58,6 +66,11 @@ namespace TilePuzzle
         private void HandleNewIdRequested()
         {
             NewIdRequested?.Invoke();
+        }
+
+        private void HandleLogoutRequested()
+        {
+            LogoutRequested?.Invoke();
         }
     }
 }

@@ -19,7 +19,8 @@ namespace TilePuzzle
             }
 
             PuzzleHint hint = EightPuzzleSolver.GetOptimalHint(board);
-            if (hint.Status == PuzzleHintStatus.Success)
+            if (hint.Status == PuzzleHintStatus.Success
+                || hint.Status == PuzzleHintStatus.Solved)
             {
                 UsedAssist = true;
             }

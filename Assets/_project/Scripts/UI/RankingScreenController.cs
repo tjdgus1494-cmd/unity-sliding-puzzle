@@ -22,8 +22,10 @@ namespace TilePuzzle
         private SortMode sortMode;
         private int currentStageNumber = 1;
         private int currentGridSize = 3;
+        private GameDifficulty currentDifficulty = GameDifficulty.Difficulty1;
 
         public event Action Closed;
+        public bool IsVisible => gameObject.activeSelf;
 
         private void Awake()
         {
@@ -41,13 +43,33 @@ namespace TilePuzzle
 
         public void Open()
         {
-            OpenForStage(currentStageNumber, currentGridSize);
+            OpenForStage(currentStageNumber, currentGridSize, currentDifficulty);
         }
 
         public void OpenForStage(int stageNumber, int gridSize)
         {
+            OpenForStage(stageNumber, gridSize, GameMode.Normal);
+        }
+
+        public void OpenForStage(int stageNumber, int gridSize, GameMode gameMode)
+        {
+            OpenForStage(
+                stageNumber, gridSize,
+                GameDifficultyCatalog.FromLegacyGameMode(gameMode));
+        }
+
+        public void OpenForStage(
+            int stageNumber,
+            int gridSize,
+            GameDifficulty difficulty)
+        {
+            if (!GameDifficultyCatalog.IsImplemented(difficulty))
+            {
+                throw new ArgumentOutOfRangeException(nameof(difficulty));
+            }
             currentStageNumber = Mathf.Max(1, stageNumber);
             currentGridSize = Mathf.Max(2, gridSize);
+            currentDifficulty = difficulty;
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
             Refresh();
@@ -94,6 +116,7 @@ namespace TilePuzzle
                 GameRecordRepository.LoadRecords(),
                 currentStageNumber,
                 currentGridSize,
+                currentDifficulty,
                 sortMode == SortMode.ClearTime);
 
             if (emptyMessageText != null)
@@ -124,10 +147,35 @@ namespace TilePuzzle
             int gridSize,
             bool sortByTime)
         {
+            return SelectBestRecordsForStage(
+                records, stageNumber, gridSize, GameMode.Normal, sortByTime);
+        }
+
+        public static List<GameRecord> SelectBestRecordsForStage(
+            IEnumerable<GameRecord> records,
+            int stageNumber,
+            int gridSize,
+            GameMode gameMode,
+            bool sortByTime)
+        {
+            return SelectBestRecordsForStage(
+                records, stageNumber, gridSize,
+                GameDifficultyCatalog.FromLegacyGameMode(gameMode), sortByTime);
+        }
+
+        public static List<GameRecord> SelectBestRecordsForStage(
+            IEnumerable<GameRecord> records,
+            int stageNumber,
+            int gridSize,
+            GameDifficulty difficulty,
+            bool sortByTime)
+        {
             IEnumerable<GameRecord> filtered = (records ?? Enumerable.Empty<GameRecord>())
                 .Where(record => record != null
                                  && record.stageNumber == stageNumber
                                  && record.gridSize == gridSize
+                                 && record.gameDifficulty == difficulty
+                                 && !record.isCustomHardSetup
                                  && !string.IsNullOrWhiteSpace(record.playerId));
             IEnumerable<GameRecord> bestByPlayer = Sort(filtered, sortByTime)
                 .GroupBy(record => record.playerId, StringComparer.OrdinalIgnoreCase)

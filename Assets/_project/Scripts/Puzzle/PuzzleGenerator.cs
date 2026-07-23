@@ -2,19 +2,17 @@ using System;
 
 namespace TilePuzzle
 {
-    /// <summary>Creates solvable boards by applying legal moves from the goal state.</summary>
+    /// <summary>
+    /// Creates solvable square puzzles of logical size 2 or greater using only legal moves.
+    /// Product limits such as the current game's 3x3-to-5x5 range belong to application/UI code.
+    /// </summary>
     public sealed class PuzzleGenerator
     {
         private readonly Random random = new Random();
 
         public int[] Generate(int gridSize, int requestedMoves)
         {
-            if (gridSize < 2)
-            {
-                throw new ArgumentOutOfRangeException(nameof(gridSize));
-            }
-
-            int cellCount = gridSize * gridSize;
+            int cellCount = PuzzleGridDimensions.GetCellCount(gridSize);
             int[] board = CreateSolved(gridSize);
             int emptyIndex = cellCount - 1;
             int previousEmptyIndex = -1;
@@ -44,7 +42,7 @@ namespace TilePuzzle
 
         public static int[] CreateSolved(int gridSize)
         {
-            int[] board = new int[gridSize * gridSize];
+            int[] board = new int[PuzzleGridDimensions.GetCellCount(gridSize)];
             for (int index = 0; index < board.Length - 1; index++)
             {
                 board[index] = index + 1;
@@ -76,6 +74,11 @@ namespace TilePuzzle
 
         private static bool IsSolved(int[] board)
         {
+            if (board == null || board.Length == 0)
+            {
+                return false;
+            }
+
             for (int index = 0; index < board.Length - 1; index++)
             {
                 if (board[index] != index + 1)

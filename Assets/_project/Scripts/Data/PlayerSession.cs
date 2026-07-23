@@ -27,11 +27,11 @@ namespace TilePuzzle
             return IsAuthenticatedThisRun;
         }
 
-        public static string CreateAndAuthenticateNewId()
+        public static string CreateAndSaveNewId()
         {
             string playerId = GenerateRandomPlayerId();
             SavePlayerId(playerId);
-            IsAuthenticatedThisRun = true;
+            IsAuthenticatedThisRun = false;
             return playerId;
         }
 
