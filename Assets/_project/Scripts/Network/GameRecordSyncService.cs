@@ -114,7 +114,7 @@ namespace TilePuzzle
                 if (response != null
                     && (response.StatusCode == 401 || response.StatusCode == 403))
                 {
-                    PlayerSession.ClearServerCredentials();
+                    PlayerSession.ClearRuntimeAuthentication();
                     GameRecordSyncStateRepository.ReturnUploadingToPending(
                         errorCode);
                     break;

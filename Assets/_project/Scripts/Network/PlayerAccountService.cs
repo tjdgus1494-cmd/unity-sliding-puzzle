@@ -29,9 +29,12 @@ namespace TilePuzzle
             this.apiClient = apiClient;
         }
 
-        public void Register(Action<AccountOperationResult> completed)
+        public void Register(
+            bool confirmedIdentityReset,
+            Action<AccountOperationResult> completed)
         {
-            coroutineHost.StartCoroutine(RegisterRoutine(completed));
+            coroutineHost.StartCoroutine(
+                RegisterRoutine(confirmedIdentityReset, completed));
         }
 
         public void Login(Action<AccountOperationResult> completed)
@@ -40,18 +43,22 @@ namespace TilePuzzle
         }
 
         private IEnumerator RegisterRoutine(
+            bool confirmedIdentityReset,
             Action<AccountOperationResult> completed)
         {
+            if (PlayerSession.HasPersistentIdentity
+                && !confirmedIdentityReset)
+            {
+                completed?.Invoke(IdentityResetConfirmationRequired());
+                yield break;
+            }
+
             if (!apiClient.IsConfigured)
             {
-                string offlineId = PlayerSession.CreateAndSaveNewId();
-                completed?.Invoke(new AccountOperationResult
-                {
-                    Success = true,
-                    Offline = true,
-                    PlayerCode = offlineId,
-                    Message = "서버에 연결할 수 없어 오프라인 ID를 발급했습니다."
-                });
+                CompleteOfflineRegistration(
+                    confirmedIdentityReset,
+                    "서버에 연결할 수 없어 오프라인 ID를 발급했습니다.",
+                    completed);
                 yield break;
             }
 
@@ -85,14 +92,10 @@ namespace TilePuzzle
 
             if (response == null || response.IsTransient)
             {
-                string offlineId = PlayerSession.CreateAndSaveNewId();
-                completed?.Invoke(new AccountOperationResult
-                {
-                    Success = true,
-                    Offline = true,
-                    PlayerCode = offlineId,
-                    Message = "네트워크가 없어 오프라인 ID를 발급했습니다."
-                });
+                CompleteOfflineRegistration(
+                    confirmedIdentityReset,
+                    "네트워크가 없어 오프라인 ID를 발급했습니다.",
+                    completed);
                 yield break;
             }
             completed?.Invoke(Failure(response));
@@ -145,11 +148,13 @@ namespace TilePuzzle
                     yield break;
                 }
 
-                PlayerSession.ClearServerCredentials();
+                PlayerSession.ClearRuntimeAuthentication();
                 completed?.Invoke(new AccountOperationResult
                 {
                     ErrorCode = session.ErrorCode,
-                    Message = "서버 세션이 만료되었습니다. 계정 재연결이 필요합니다."
+                    Message =
+                        "서버 세션을 확인할 수 없습니다. 저장된 ID와 로그인 정보는 "
+                        + "삭제하지 않았습니다."
                 });
                 yield break;
             }
@@ -213,6 +218,39 @@ namespace TilePuzzle
                 PlayerCode = PlayerSession.PlayerCode,
                 Message = "오프라인으로 로그인했습니다. 기록은 나중에 동기화됩니다."
             });
+        }
+
+        private static void CompleteOfflineRegistration(
+            bool confirmedIdentityReset,
+            string message,
+            Action<AccountOperationResult> completed)
+        {
+            string offlineId = PlayerSession.CreateAndSaveNewId(
+                confirmedIdentityReset);
+            if (string.IsNullOrWhiteSpace(offlineId))
+            {
+                completed?.Invoke(IdentityResetConfirmationRequired());
+                return;
+            }
+
+            completed?.Invoke(new AccountOperationResult
+            {
+                Success = true,
+                Offline = true,
+                PlayerCode = offlineId,
+                Message = message
+            });
+        }
+
+        private static AccountOperationResult
+            IdentityResetConfirmationRequired()
+        {
+            return new AccountOperationResult
+            {
+                ErrorCode = "identity_reset_confirmation_required",
+                Message =
+                    "기존 계정을 새 ID로 초기화하려면 확인 버튼을 한 번 더 눌러 주세요."
+            };
         }
 
         private static bool IsValidAccountResponse(AccountResponseDto response)

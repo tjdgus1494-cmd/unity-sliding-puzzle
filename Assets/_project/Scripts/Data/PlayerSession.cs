@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
 using System;
+using System.Security.Cryptography;
 using UnityEngine;
 
 namespace TilePuzzle
@@ -47,6 +47,8 @@ namespace TilePuzzle
         public static int AccountMigrationVersion =>
             PlayerPrefs.GetInt(AccountMigrationVersionKey, 0);
         public static bool HasValidPlayerId => IsValidPlayerId(PlayerId);
+        public static bool HasPersistentIdentity =>
+            HasValidPlayerId || HasServerAccessToken;
         public static bool IsAuthenticatedThisRun { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -61,27 +63,52 @@ namespace TilePuzzle
             return IsAuthenticatedThisRun;
         }
 
-        public static string CreateAndSaveNewId()
+        public static string CreateAndSaveNewId(
+            bool confirmedIdentityReset = false)
         {
+            if (HasPersistentIdentity
+                && !TryResetPersistentIdentityForNewId(
+                    confirmedIdentityReset))
+            {
+                return string.Empty;
+            }
+
             string playerId = GenerateRandomPlayerId();
             SavePlayerId(playerId);
             IsAuthenticatedThisRun = false;
             return playerId;
         }
 
-        public static void ClearRuntimeAuthentication()
+        public static void LogoutRuntimeOnly()
         {
             IsAuthenticatedThisRun = false;
         }
 
-        public static void LogoutAndClearSavedId()
+        public static void ClearRuntimeAuthentication()
         {
+            LogoutRuntimeOnly();
+        }
+
+        /// <summary>
+        /// Irreversibly forgets the current public code and bearer token.
+        /// The caller must obtain explicit confirmation from the player.
+        /// The installation device ID is intentionally preserved.
+        /// </summary>
+        public static bool TryResetPersistentIdentityForNewId(
+            bool userConfirmed)
+        {
+            if (!userConfirmed)
+            {
+                return false;
+            }
+
             IsAuthenticatedThisRun = false;
             PlayerPrefs.DeleteKey(LegacyPlayerIdKey);
             PlayerPrefs.DeleteKey(PlayerCodeKey);
             PlayerPrefs.DeleteKey(ServerAccessTokenKey);
             PlayerPrefs.DeleteKey(AccountMigrationVersionKey);
             PlayerPrefs.Save();
+            return true;
         }
 
         public static void SavePlayerId(string playerId)
@@ -110,14 +137,6 @@ namespace TilePuzzle
             PlayerPrefs.SetString(PlayerCodeKey, playerCode.Trim());
             PlayerPrefs.SetString(ServerAccessTokenKey, accessToken);
             PlayerPrefs.SetInt(AccountMigrationVersionKey, migrationVersion);
-            PlayerPrefs.Save();
-        }
-
-        public static void ClearServerCredentials()
-        {
-            IsAuthenticatedThisRun = false;
-            PlayerPrefs.DeleteKey(ServerAccessTokenKey);
-            PlayerPrefs.DeleteKey(AccountMigrationVersionKey);
             PlayerPrefs.Save();
         }
 

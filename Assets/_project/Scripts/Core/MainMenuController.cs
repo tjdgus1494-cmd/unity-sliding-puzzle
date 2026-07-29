@@ -124,7 +124,7 @@ namespace TilePuzzle
                 HandleLoginCompleted);
         }
 
-        private void HandleNewId()
+        private void HandleNewId(bool confirmedIdentityReset)
         {
             if (accountOperationInProgress)
             {
@@ -134,6 +134,7 @@ namespace TilePuzzle
             playerEntryPanel.SetBusy(true);
             playerEntryPanel.SetStatus("새 ID를 발급하고 있습니다...");
             TilePuzzleNetworkRuntime.Instance.Accounts.Register(
+                confirmedIdentityReset,
                 HandleRegistrationCompleted);
         }
 
@@ -261,8 +262,10 @@ namespace TilePuzzle
         private void HandleLogout()
         {
             accountOperationInProgress = false;
-            PlayerSession.LogoutAndClearSavedId();
+            PlayerSession.LogoutRuntimeOnly();
             ShowPlayerEntry();
+            playerEntryPanel.SetStatus(
+                "로그아웃했습니다. 저장된 ID로 다시 로그인할 수 있습니다.");
         }
 
         private void ReturnToLoginScreen()
