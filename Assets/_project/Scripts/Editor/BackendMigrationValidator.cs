@@ -33,6 +33,7 @@ namespace TilePuzzle.Editor
         {
             errorCount = 0;
             ValidateSchemaMigration();
+            ValidateLogoutPolicy();
             ValidateDtoMapping();
             ValidateSyncStateTransitions();
             ValidateLocalLeaderboardFallback();
@@ -43,8 +44,9 @@ namespace TilePuzzle.Editor
             {
                 Debug.Log(
                     "[BackendMigrationValidator] PASS: schema 6, stable UUID, "
-                    + "milliseconds, DTO mapping, sync recovery/results, atomic write, "
-                    + "API settings, and local leaderboard fallback are valid.");
+                    + "logout persistence, milliseconds, DTO mapping, sync "
+                    + "recovery/results, atomic writes, release API policy, "
+                    + "settings, and local leaderboard fallback are valid.");
             }
             else
             {
@@ -75,6 +77,100 @@ namespace TilePuzzle.Editor
                 Require(!record.usedOptimalHint && record.eligibleForLeaderboard,
                     $"schema-{schema}",
                     "Legacy leaderboard eligibility defaults are incorrect.");
+
+                GameRecordCollection persisted = new GameRecordCollection
+                {
+                    records = new List<GameRecord> { record }
+                };
+                string json = JsonUtility.ToJson(persisted);
+                GameRecord reloaded =
+                    JsonUtility.FromJson<GameRecordCollection>(json)
+                        .records[0];
+                bool changedAfterReload =
+                    GameRecordRepository.NormalizeRecordForCurrentSchema(
+                        reloaded);
+                Require(!changedAfterReload
+                        && reloaded.recordUuid == migratedUuid,
+                    $"schema-{schema}/restart",
+                    "The persisted UUID changed after a serialize/reload cycle.");
+            }
+        }
+
+        private static void ValidateLogoutPolicy()
+        {
+            const string legacyKey = "TilePuzzle.PlayerId";
+            const string playerCodeKey = "TilePuzzle.PlayerCode";
+            const string tokenKey = "TilePuzzle.ServerAccessToken";
+            const string deviceIdKey = "TilePuzzle.DeviceId";
+            const string migrationKey = "TilePuzzle.AccountMigrationVersion";
+
+            PlayerPrefsValue legacy = CaptureString(legacyKey);
+            PlayerPrefsValue playerCode = CaptureString(playerCodeKey);
+            PlayerPrefsValue token = CaptureString(tokenKey);
+            PlayerPrefsValue deviceId = CaptureString(deviceIdKey);
+            bool hadMigration = PlayerPrefs.HasKey(migrationKey);
+            int migrationVersion = PlayerPrefs.GetInt(migrationKey, 0);
+            bool wasAuthenticated = PlayerSession.IsAuthenticatedThisRun;
+
+            try
+            {
+                PlayerPrefs.DeleteKey(legacyKey);
+                PlayerPrefs.SetString(playerCodeKey, "12345678");
+                PlayerPrefs.SetString(
+                    tokenKey,
+                    "validator-placeholder-session-token");
+                PlayerPrefs.SetString(
+                    deviceIdKey,
+                    "11111111-2222-3333-4444-555555555555");
+                PlayerPrefs.SetInt(
+                    migrationKey,
+                    PlayerSession.CurrentAccountMigrationVersion);
+                PlayerPrefs.Save();
+                PlayerSession.MarkAuthenticated(true);
+
+                PlayerSession.LogoutRuntimeOnly();
+                Require(!PlayerSession.IsAuthenticatedThisRun
+                        && PlayerSession.PlayerCode == "12345678"
+                        && PlayerSession.ServerAccessToken
+                           == "validator-placeholder-session-token",
+                    "logout/runtime-only",
+                    "Normal logout removed persistent account credentials.");
+
+                bool resetWithoutConfirmation =
+                    PlayerSession.TryResetPersistentIdentityForNewId(false);
+                Require(!resetWithoutConfirmation
+                        && PlayerSession.PlayerCode == "12345678"
+                        && PlayerSession.HasServerAccessToken,
+                    "logout/reset-confirmation",
+                    "Persistent credentials were reset without confirmation.");
+
+                bool confirmedReset =
+                    PlayerSession.TryResetPersistentIdentityForNewId(true);
+                Require(confirmedReset
+                        && !PlayerSession.HasValidPlayerId
+                        && !PlayerSession.HasServerAccessToken
+                        && PlayerPrefs.GetString(deviceIdKey, string.Empty)
+                           == "11111111-2222-3333-4444-555555555555",
+                    "logout/confirmed-reset",
+                    "Confirmed identity reset did not clear only recoverable "
+                    + "credentials while preserving the installation ID.");
+            }
+            finally
+            {
+                RestoreString(legacyKey, legacy);
+                RestoreString(playerCodeKey, playerCode);
+                RestoreString(tokenKey, token);
+                RestoreString(deviceIdKey, deviceId);
+                if (hadMigration)
+                {
+                    PlayerPrefs.SetInt(migrationKey, migrationVersion);
+                }
+                else
+                {
+                    PlayerPrefs.DeleteKey(migrationKey);
+                }
+                PlayerPrefs.Save();
+                PlayerSession.MarkAuthenticated(wasAuthenticated);
             }
         }
 
@@ -116,6 +212,17 @@ namespace TilePuzzle.Editor
                 new RecordUploadResultDto
                 {
                     recordUuid = entry.recordUuid,
+                    status = "accepted"
+                });
+            Require(entry.GetState() == GameRecordSyncState.Synced,
+                "sync/accepted", "Accepted was not treated as Synced.");
+
+            entry.SetState(GameRecordSyncState.Uploading);
+            GameRecordSyncStateRepository.ApplyResultToEntry(
+                entry,
+                new RecordUploadResultDto
+                {
+                    recordUuid = entry.recordUuid,
                     status = "duplicate"
                 });
             Require(entry.GetState() == GameRecordSyncState.Synced,
@@ -133,6 +240,15 @@ namespace TilePuzzle.Editor
             Require(entry.GetState() == GameRecordSyncState.Rejected
                     && entry.lastErrorCode == "invalid_stage",
                 "sync/rejected", "Permanent rejection was not preserved.");
+
+            entry.SetState(GameRecordSyncState.Uploading);
+            GameRecordSyncStateRepository.ApplyTransientFailureToEntry(
+                entry,
+                "network_unavailable");
+            Require(entry.GetState() == GameRecordSyncState.Pending
+                    && entry.lastErrorCode == "network_unavailable",
+                "sync/transient",
+                "A transient network failure did not return to Pending.");
         }
 
         private static void ValidateLocalLeaderboardFallback()
@@ -156,23 +272,39 @@ namespace TilePuzzle.Editor
 
         private static void ValidateAtomicWrite()
         {
-            string path = Path.Combine(
+            string directory = Path.Combine(
                 Application.temporaryCachePath,
-                "tile-puzzle-atomic-validator-" + Guid.NewGuid() + ".json");
+                "tile-puzzle-atomic-validator-" + Guid.NewGuid());
+            string recordPath =
+                Path.Combine(directory, "tile_puzzle_records.json");
+            string syncPath =
+                Path.Combine(directory, "tile_puzzle_sync_state.json");
             try
             {
-                AtomicFileStorage.WriteAllText(path, "{\"version\":1}");
-                AtomicFileStorage.WriteAllText(path, "{\"version\":2}");
-                Require(File.ReadAllText(path) == "{\"version\":2}",
-                    "atomic/write", "Atomic replacement produced incorrect content.");
-                Require(!File.Exists(path + ".tmp"),
-                    "atomic/temp", "Temporary file was left behind.");
+                AtomicFileStorage.WriteAllText(
+                    recordPath, "{\"version\":1}");
+                AtomicFileStorage.WriteAllText(
+                    recordPath, "{\"version\":2}");
+                AtomicFileStorage.WriteAllText(
+                    syncPath, "{\"state\":\"pending\"}");
+                Require(File.ReadAllText(recordPath) == "{\"version\":2}",
+                    "atomic/records",
+                    "Record replacement produced incorrect content.");
+                Require(File.ReadAllText(syncPath)
+                        == "{\"state\":\"pending\"}",
+                    "atomic/sync-state",
+                    "Sync-state write produced incorrect content.");
+                Require(!File.Exists(recordPath + ".tmp")
+                        && !File.Exists(syncPath + ".tmp"),
+                    "atomic/temp",
+                    "An atomic write left a temporary file behind.");
             }
             finally
             {
-                if (File.Exists(path)) File.Delete(path);
-                if (File.Exists(path + ".bak")) File.Delete(path + ".bak");
-                if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp");
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, true);
+                }
             }
         }
 
@@ -186,6 +318,21 @@ namespace TilePuzzle.Editor
                     && url == "http://127.0.0.1:8080",
                 SettingsPath,
                 "The development API URL is not the expected local-only endpoint.");
+            Require(!ApiSettings.TryValidateBaseUrl(
+                        "http://127.0.0.1:8080",
+                        false,
+                        out _)
+                    && !ApiSettings.TryValidateBaseUrl(
+                        "http://api.example.com",
+                        false,
+                        out _)
+                    && ApiSettings.TryValidateBaseUrl(
+                        "https://api.example.com",
+                        false,
+                        out string releaseUrl)
+                    && releaseUrl == "https://api.example.com",
+                SettingsPath + "/release-policy",
+                "Release policy accepted localhost/HTTP or rejected HTTPS.");
         }
 
         private static GameRecord CreateRecord(int schema, string playerId)
@@ -213,6 +360,35 @@ namespace TilePuzzle.Editor
             }
             errorCount++;
             Debug.LogError($"[BackendMigrationValidator] {context}: {message}");
+        }
+
+        private static PlayerPrefsValue CaptureString(string key)
+        {
+            return new PlayerPrefsValue
+            {
+                Exists = PlayerPrefs.HasKey(key),
+                Value = PlayerPrefs.GetString(key, string.Empty)
+            };
+        }
+
+        private static void RestoreString(
+            string key,
+            PlayerPrefsValue snapshot)
+        {
+            if (snapshot.Exists)
+            {
+                PlayerPrefs.SetString(key, snapshot.Value);
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey(key);
+            }
+        }
+
+        private struct PlayerPrefsValue
+        {
+            public bool Exists;
+            public string Value;
         }
     }
 }

@@ -57,8 +57,8 @@ export class LeaderboardService {
   async getLeaderboard(request: LeaderboardRequest): Promise<LeaderboardRow[]> {
     const order =
       request.sort === "move"
-        ? "move_count ASC, clear_time_ms ASC, id ASC"
-        : "clear_time_ms ASC, move_count ASC, id ASC";
+        ? "gr.move_count ASC, gr.clear_time_ms ASC, gr.id ASC"
+        : "gr.clear_time_ms ASC, gr.move_count ASC, gr.id ASC";
     const [rows] = await this.pool.execute<LeaderboardRow[]>(
       `WITH ranked AS (
          SELECT
@@ -94,13 +94,12 @@ export class LeaderboardService {
        FROM ranked
        WHERE player_row = 1
        ORDER BY \`rank\`
-       LIMIT ?`,
+       LIMIT ${request.limit}`,
       [
         request.stageNumber,
         request.gridSize,
         request.difficulty,
-        request.ruleSetVersion,
-        request.limit
+        request.ruleSetVersion
       ]
     );
     return rows;

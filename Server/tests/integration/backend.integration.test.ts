@@ -78,6 +78,37 @@ test(
       assert.equal(session.status, 200);
       assert.equal(session.body.playerCode, first.body.playerCode);
 
+      // Losing the only bearer token cannot recover the registered account by
+      // presenting its public code. The migration route creates a different
+      // identity because an eight-digit code is display data, not a secret.
+      const lostTokenAttempt = await api(
+        baseUrl,
+        "POST",
+        "/auth/migrate-local",
+        {
+          legacyPlayerCode: first.body.playerCode,
+          deviceId: "integration-device-a",
+          clientVersion: "test"
+        }
+      );
+      assert.equal(lostTokenAttempt.status, 200);
+      assert.equal(lostTokenAttempt.body.wasRenamed, true);
+      assert.notEqual(
+        lostTokenAttempt.body.playerCode,
+        first.body.playerCode
+      );
+      const repeatedLostTokenAttempt = await api(
+        baseUrl,
+        "POST",
+        "/auth/migrate-local",
+        {
+          legacyPlayerCode: first.body.playerCode,
+          deviceId: "integration-device-a",
+          clientVersion: "test"
+        }
+      );
+      assert.equal(repeatedLostTokenAttempt.status, 409);
+
       const migrated = await api(baseUrl, "POST", "/auth/migrate-local", {
         legacyPlayerCode: "99112233",
         deviceId: "integration-legacy-device",

@@ -195,6 +195,12 @@ new public code and the response reports the rename. The same device ID cannot
 claim local migration twice. Device ID is a random installation GUID, not a
 hardware identifier.
 
+An existing online account cannot be recovered from its public code after the
+only bearer token is deleted. Presenting an already-used public code to the
+legacy migration endpoint creates a different identity, and a device may use
+that migration only once. The Unity client therefore preserves the token on
+normal logout and requires explicit confirmation before a new-ID reset.
+
 ## Unity settings
 
 `Assets/_project/Resources/ApiSettings.asset` defaults to

@@ -212,10 +212,15 @@ namespace TilePuzzle
                     {
                         continue;
                     }
-                    entry.SetState(rejected
-                        ? GameRecordSyncState.Rejected
-                        : GameRecordSyncState.Pending);
-                    entry.lastErrorCode = errorCode;
+                    if (rejected)
+                    {
+                        entry.SetState(GameRecordSyncState.Rejected);
+                        entry.lastErrorCode = errorCode;
+                    }
+                    else
+                    {
+                        ApplyTransientFailureToEntry(entry, errorCode);
+                    }
                     changed = true;
                 }
                 if (changed)
@@ -335,6 +340,18 @@ namespace TilePuzzle
             entry.lastErrorCode = string.IsNullOrWhiteSpace(result.reason)
                 ? "rejected"
                 : result.reason;
+        }
+
+        public static void ApplyTransientFailureToEntry(
+            GameRecordSyncEntry entry,
+            string errorCode)
+        {
+            if (entry == null)
+            {
+                return;
+            }
+            entry.SetState(GameRecordSyncState.Pending);
+            entry.lastErrorCode = errorCode;
         }
     }
 }

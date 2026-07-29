@@ -21,35 +21,58 @@ namespace TilePuzzle
 
         public bool TryGetValidatedBaseUrl(out string validatedUrl)
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            bool allowDevelopmentLoopback =
+                allowInsecureLocalhostInEditor;
+#else
+            bool allowDevelopmentLoopback = false;
+#endif
+            return TryValidateBaseUrl(
+                BaseUrl,
+                allowDevelopmentLoopback,
+                out validatedUrl);
+        }
+
+        public static bool TryValidateBaseUrl(
+            string baseUrl,
+            bool allowInsecureLoopback,
+            out string validatedUrl)
+        {
             validatedUrl = string.Empty;
-            if (!Uri.TryCreate(BaseUrl, UriKind.Absolute, out Uri uri))
+            string normalized =
+                (baseUrl ?? string.Empty).Trim().TrimEnd('/');
+            if (!Uri.TryCreate(
+                    normalized,
+                    UriKind.Absolute,
+                    out Uri uri))
             {
                 return false;
             }
 
             if (string.Equals(
-                    uri.Scheme, Uri.UriSchemeHttps,
+                    uri.Scheme,
+                    Uri.UriSchemeHttps,
                     StringComparison.OrdinalIgnoreCase))
             {
-                validatedUrl = BaseUrl;
+                validatedUrl = normalized;
                 return true;
             }
 
             bool localHost = uri.IsLoopback
                              || string.Equals(
-                                 uri.Host, "localhost",
+                                 uri.Host,
+                                 "localhost",
                                  StringComparison.OrdinalIgnoreCase);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (allowInsecureLocalhostInEditor
+            if (allowInsecureLoopback
                 && localHost
                 && string.Equals(
-                    uri.Scheme, Uri.UriSchemeHttp,
+                    uri.Scheme,
+                    Uri.UriSchemeHttp,
                     StringComparison.OrdinalIgnoreCase))
             {
-                validatedUrl = BaseUrl;
+                validatedUrl = normalized;
                 return true;
             }
-#endif
             return false;
         }
     }
