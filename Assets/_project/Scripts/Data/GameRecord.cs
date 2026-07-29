@@ -6,9 +6,10 @@ namespace TilePuzzle
     [Serializable]
     public sealed class GameRecord
     {
-        public const int CurrentSchemaVersion = 5;
+        public const int CurrentSchemaVersion = 6;
 
         public int schemaVersion = CurrentSchemaVersion;
+        public string recordUuid;
         public int stageNumber = 1;
         public int gridSize = 3;
         public string playerId;
@@ -28,6 +29,9 @@ namespace TilePuzzle
         public int assistActionCount;
         public int boardSeed;
         public int hardRuleSeed;
+        public bool usedOptimalHint;
+        public bool eligibleForLeaderboard = true;
+        public string clientVersion;
     }
 
     [Serializable]

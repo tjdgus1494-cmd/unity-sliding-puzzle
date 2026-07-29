@@ -58,6 +58,30 @@ namespace TilePuzzle
             gameObject.SetActive(false);
         }
 
+        public void SetBusy(bool busy)
+        {
+            if (loginButton != null)
+            {
+                loginButton.interactable = !busy && PlayerSession.HasValidPlayerId;
+            }
+            if (newIdButton != null)
+            {
+                newIdButton.interactable = !busy;
+            }
+            if (logoutButton != null)
+            {
+                logoutButton.interactable = !busy && PlayerSession.HasValidPlayerId;
+            }
+        }
+
+        public void SetStatus(string message)
+        {
+            if (statusText != null)
+            {
+                statusText.text = message ?? string.Empty;
+            }
+        }
+
         private void HandleLoginRequested()
         {
             LoginRequested?.Invoke();

@@ -1036,6 +1036,7 @@ namespace TilePuzzle
             completedRecord = new GameRecord
             {
                 schemaVersion = GameRecord.CurrentSchemaVersion,
+                recordUuid = Guid.NewGuid().ToString(),
                 stageNumber = currentStage.StageNumber,
                 gridSize = currentStage.GridSize,
                 playerId = PlayerSession.PlayerId,
@@ -1067,13 +1068,18 @@ namespace TilePuzzle
                     ? assistActionCount
                     : 0,
                 boardSeed = boardSeed,
-                hardRuleSeed = currentGameMode == GameMode.Hard ? hardRuleSeed : 0
+                hardRuleSeed = currentGameMode == GameMode.Hard ? hardRuleSeed : 0,
+                usedOptimalHint = hintController.UsedAssist,
+                eligibleForLeaderboard = !hintController.UsedAssist
+                                             && !currentRunIsCustomHardSetup,
+                clientVersion = Application.version
             };
-            completedRecordRegistered = !hintController.UsedAssist
-                                        && !currentRunIsCustomHardSetup;
-            if (completedRecordRegistered)
+            completedRecordRegistered =
+                completedRecord.eligibleForLeaderboard;
+            if (GameRecordRepository.AddRecord(completedRecord))
             {
-                GameRecordRepository.AddRecord(completedRecord);
+                TilePuzzleNetworkRuntime.Instance.RecordSync.Enqueue(
+                    completedRecord);
             }
             gameScreen.SetGuide("퍼즐을 완성했습니다!");
             gameScreen.SetHardStatus(string.Empty);
