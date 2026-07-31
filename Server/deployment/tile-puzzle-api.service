@@ -1,0 +1,22 @@
+[Unit]
+Description=Tile Puzzle REST API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tilepuzzle
+Group=tilepuzzle
+WorkingDirectory=/opt/tile-puzzle/server
+EnvironmentFile=/etc/tile-puzzle-api.env
+ExecStart=/usr/local/bin/node /opt/tile-puzzle/server/dist/src/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tile-puzzle/server
+
+[Install]
+WantedBy=multi-user.target

@@ -28,7 +28,8 @@ test(
         database,
         user: process.env.DB_USER ?? "tile_puzzle_app",
         password: process.env.DB_PASSWORD ?? "",
-        connectionLimit: 4
+        connectionLimit: 4,
+        sslCaPath: null
       },
       tokenPepper:
         process.env.TOKEN_PEPPER ??

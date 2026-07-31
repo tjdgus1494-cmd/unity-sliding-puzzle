@@ -313,11 +313,26 @@ namespace TilePuzzle.Editor
             ApiSettings settings =
                 AssetDatabase.LoadAssetAtPath<ApiSettings>(SettingsPath);
             Require(settings != null, SettingsPath, "ApiSettings asset is missing.");
+            bool validConfiguredEndpoint = false;
+            if (settings != null
+                && settings.TryGetValidatedBaseUrl(out string url))
+            {
+                bool developmentEndpoint =
+                    url == "http://127.0.0.1:8080";
+                bool releaseEndpoint =
+                    Uri.TryCreate(url, UriKind.Absolute, out Uri uri)
+                    && string.Equals(
+                        uri.Scheme,
+                        Uri.UriSchemeHttps,
+                        StringComparison.OrdinalIgnoreCase)
+                    && !uri.IsLoopback;
+                validConfiguredEndpoint =
+                    developmentEndpoint || releaseEndpoint;
+            }
             Require(settings != null
-                    && settings.TryGetValidatedBaseUrl(out string url)
-                    && url == "http://127.0.0.1:8080",
+                    && validConfiguredEndpoint,
                 SettingsPath,
-                "The development API URL is not the expected local-only endpoint.");
+                "The API URL must be local development HTTP or non-loopback HTTPS.");
             Require(!ApiSettings.TryValidateBaseUrl(
                         "http://127.0.0.1:8080",
                         false,

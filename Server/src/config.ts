@@ -13,6 +13,7 @@ export interface AppConfig {
     user: string;
     password: string;
     connectionLimit: number;
+    sslCaPath: string | null;
   };
   tokenPepper: string;
   accessTokenTtlDays: number;
@@ -67,7 +68,8 @@ export function loadConfig(): AppConfig {
       database: required("DB_NAME"),
       user: required("DB_USER"),
       password: dbPassword,
-      connectionLimit: 10
+      connectionLimit: 10,
+      sslCaPath: process.env.DB_SSL_CA_PATH?.trim() || null
     },
     tokenPepper,
     accessTokenTtlDays: positiveInteger("ACCESS_TOKEN_TTL_DAYS", 180),

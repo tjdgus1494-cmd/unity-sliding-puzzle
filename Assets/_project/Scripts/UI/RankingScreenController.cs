@@ -311,18 +311,10 @@ namespace TilePuzzle
 
         private void UpdateSortButtons()
         {
-            Color selected = new Color32(64, 125, 255, 255);
-            Color normal = new Color32(53, 67, 91, 255);
-            if (moveSortButton != null && moveSortButton.image != null)
-            {
-                moveSortButton.image.color =
-                    sortMode == SortMode.MoveCount ? selected : normal;
-            }
-            if (timeSortButton != null && timeSortButton.image != null)
-            {
-                timeSortButton.image.color =
-                    sortMode == SortMode.ClearTime ? selected : normal;
-            }
+            PuzzleUiTheme.ApplySegmentSelection(
+                moveSortButton, sortMode == SortMode.MoveCount);
+            PuzzleUiTheme.ApplySegmentSelection(
+                timeSortButton, sortMode == SortMode.ClearTime);
         }
     }
 }

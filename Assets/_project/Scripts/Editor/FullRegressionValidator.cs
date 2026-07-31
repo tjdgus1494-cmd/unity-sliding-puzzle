@@ -11,10 +11,9 @@ namespace TilePuzzle.Editor
             HardModeImplementationValidator.ValidateFromCommandLine();
             HardRuleGuideValidator.ValidateFromCommandLine();
             PuzzleInputPerformanceValidator.ValidateFromCommandLine();
+            UiVisualDesignValidator.ValidateFromCommandLine();
             BackendMigrationValidator.ValidateFromCommandLine();
-            Debug.Log(
-                "[FullRegressionValidator] PASS: project structure, Hard/Normal, "
-                + "tutorial guide, UI input performance, and backend validators passed.");
+            Debug.Log("[FullRegressionValidator] PASS: all project validators passed.");
         }
     }
 }

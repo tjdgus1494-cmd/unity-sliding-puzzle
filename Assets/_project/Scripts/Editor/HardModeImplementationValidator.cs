@@ -11,7 +11,7 @@ namespace TilePuzzle.Editor
     {
         public static void ValidateFromCommandLine()
         {
-            ValidateNoAutomaticStartBonus();
+            ValidateAutomaticJumpStartBonus();
             ValidateOfficialDifficultyPresets();
             ValidateStageOneAndNormalRegression();
             ValidateStageTwoPresentationRules();
@@ -20,7 +20,7 @@ namespace TilePuzzle.Editor
             Debug.Log("[HardModeImplementationValidator] PASS: stages 1-4 and Normal regression.");
         }
 
-        private static void ValidateNoAutomaticStartBonus()
+        private static void ValidateAutomaticJumpStartBonus()
         {
             FieldInfo bonusField = typeof(GameFlowController).GetField(
                 "HardStartBonus",
@@ -28,16 +28,17 @@ namespace TilePuzzle.Editor
             Require(bonusField != null
                     && bonusField.IsLiteral
                     && Convert.ToInt32(bonusField.GetRawConstantValue())
-                    == (int)HardStartPerk.None,
-                "Hard runs must not automatically grant a jump charge.");
+                    == (int)HardStartPerk.JumpCharge,
+                "Every Hard run must automatically grant one jump charge.");
 
             RuntimeHardModeConfig config =
                 new HardModeConfig().CreateRuntimeSnapshot();
             var runtime = new HardModeRuntime();
             runtime.Initialize(config, 4, 20260723, HardRuleModifier.Blind);
-            Require(runtime.SelectStartPerk(HardStartPerk.None)
-                    && runtime.JumpUses == 0,
-                "The Hard setup reward-box guide must not grant a jump use.");
+            Require(runtime.SelectStartPerk(HardStartPerk.JumpCharge)
+                    && config.StartJumpUses == 1
+                    && runtime.JumpUses == 1,
+                "The Hard setup must grant exactly one jump use.");
         }
 
         private static void ValidateOfficialDifficultyPresets()
@@ -108,6 +109,20 @@ namespace TilePuzzle.Editor
                         && runtime.RotationEnabled
                            == (difficulty == GameDifficulty.Difficulty4),
                     $"Runtime effects are incorrect for {difficulty}.");
+
+                runtime.SelectStartPerk(HardStartPerk.None);
+                runtime.Tick(config.FullBoardPreviewDuration);
+                runtime.NotifyNormalMove(1, -1);
+                int[] solvedBoard = { 1, 2, 3, 4, 5, 6, 7, 8, 0 };
+                TilePresentationState[] presentation =
+                    HardModePresentationBuilder.Build(
+                        solvedBoard, 3, 8, runtime, true);
+                bool shouldShowUndoLock =
+                    difficulty >= GameDifficulty.Difficulty3;
+                Require(
+                    presentation[0].ImmediateUndoBlocked
+                    == shouldShowUndoLock,
+                    $"Undo-lock visuals are incorrect for {difficulty}.");
             }
 
             StageSelectionSession.Clear();

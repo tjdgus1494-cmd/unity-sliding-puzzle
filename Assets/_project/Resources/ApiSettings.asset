@@ -12,6 +12,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 447eb2e76f219454cb22e3f7ce2eecd4, type: 3}
   m_Name: ApiSettings
   m_EditorClassIdentifier:
-  baseUrl: http://127.0.0.1:8080
+  baseUrl: https://161-33-217-227.sslip.io
   requestTimeoutSeconds: 10
   allowInsecureLocalhostInEditor: 1

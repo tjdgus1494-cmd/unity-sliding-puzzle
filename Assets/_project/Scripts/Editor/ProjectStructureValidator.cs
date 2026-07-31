@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -173,7 +174,8 @@ namespace TilePuzzle.Editor
                 MainMenuScenePath + "/RankingScreen", "RankingScreen must start inactive.");
 
             ValidateReferences(controller, "mainMenuScreen", "playerEntryPanel", "rankingScreen");
-            ValidateReferences(menu, "mainMenuContent", "playerIdText", "startButton", "rankingButton",
+            ValidateReferences(menu, "mainMenuContent", "playerIdText", "startButton",
+                "tutorialButton", "rankingButton",
                 "returnToLoginButton", "gameSetupPanel", "setupConfirmButton", "setupBackButton",
                 "stage3Button", "stage4Button",
                 "stage5Button", "selectedStageText", "difficulty1Button", "difficulty2Button",
@@ -191,6 +193,7 @@ namespace TilePuzzle.Editor
                 menu.GetComponentInChildren<HardRuleGuidePanelController>(true),
                 MainMenuScenePath);
             ValidateNoInteractableOverride(menu, "startButton", MainMenuScenePath);
+            ValidateNoInteractableOverride(menu, "tutorialButton", MainMenuScenePath);
             ValidateNoInteractableOverride(menu, "rankingButton", MainMenuScenePath);
             ValidateNoInteractableOverride(menu, "setupConfirmButton", MainMenuScenePath);
             ValidateNoInteractableOverride(menu, "setupBackButton", MainMenuScenePath);
@@ -376,7 +379,8 @@ namespace TilePuzzle.Editor
         private static void ValidateKnownPrefabReferences(GameObject prefab, string path)
         {
             ValidateReferences(prefab.GetComponentInChildren<MainMenuScreenController>(true),
-                "mainMenuContent", "playerIdText", "startButton", "rankingButton",
+                "mainMenuContent", "playerIdText", "startButton", "tutorialButton",
+                "rankingButton",
                 "returnToLoginButton", "gameSetupPanel", "setupConfirmButton", "setupBackButton",
                 "stage3Button", "stage4Button",
                 "stage5Button", "selectedStageText", "difficulty1Button", "difficulty2Button",
@@ -414,7 +418,9 @@ namespace TilePuzzle.Editor
             TileView tile = prefab.GetComponentInChildren<TileView>(true);
             ValidateReferences(
                 tile, "backgroundImage", "numberText", "button",
-                "rewardGiftBackground");
+                "rewardGiftBackground", "tileHighlightImage", "fogOverlay",
+                "stateOutline", "undoLockOutline", "tileShadow",
+                "stateMarkerText", "undoLockMarkerText");
             ValidateTileNumberText(tile);
             if (path == TilePrefabPath)
             {
@@ -848,6 +854,8 @@ namespace TilePuzzle.Editor
                     ?.objectReferenceValue as Button;
                 Button ranking = serializedScreen.FindProperty("rankingButton")
                     ?.objectReferenceValue as Button;
+                Button tutorial = serializedScreen.FindProperty("tutorialButton")
+                    ?.objectReferenceValue as Button;
                 GameObject setupPanel = serializedScreen.FindProperty("gameSetupPanel")
                     ?.objectReferenceValue as GameObject;
                 Button setupConfirm = serializedScreen.FindProperty("setupConfirmButton")
@@ -881,38 +889,35 @@ namespace TilePuzzle.Editor
                 screen.SetSelectedStage(StageCatalog.GetAt(1));
                 bool fourSelected = selectedText != null
                                     && selectedText.text.Contains("4×4")
-                                    && stage3?.image != null
-                                    && stage4?.image != null
-                                    && stage4.image.color != stage3.image.color;
+                                    && HasDistinctSelectionVisual(stage4, stage3);
                 screen.SetSelectedStage(StageCatalog.GetAt(2));
                 bool fiveSelected = selectedText != null
                                     && selectedText.text.Contains("5×5")
-                                    && stage4?.image != null
-                                    && stage5?.image != null
-                                    && stage5.image.color != stage4.image.color;
+                                    && HasDistinctSelectionVisual(stage5, stage4);
                 Require(fourSelected && fiveSelected,
                     "MainMenuScreen/stage-presentation",
-                    "The selected stage text and button color must visibly follow selection.");
+                    "The selected stage text and button treatment must visibly follow selection.");
 
                 screen.SetContentVisible(true);
                 bool startsOnMainMenu = setupPanel != null
                                         && !setupPanel.activeSelf
                                         && start != null && start.interactable
-                                        && ranking != null && ranking.interactable;
+                                        && ranking != null && ranking.interactable
+                                        && tutorial != null && tutorial.interactable;
                 screen.ShowGameSetup(true);
                 bool opensSeparateSetup = setupPanel != null
                                           && setupPanel.activeSelf
                                           && setupBack != null && setupBack.interactable
                                           && start != null && !start.interactable
-                                          && ranking != null && !ranking.interactable;
+                                          && ranking != null && !ranking.interactable
+                                          && tutorial != null && !tutorial.interactable;
                 screen.SetSelectedDifficulty(GameDifficulty.Difficulty3);
                 bool thirdIsImplemented = selectedDifficulty != null
                                           && selectedDifficulty.text.Contains("난이도 3")
                                           && selectedDifficulty.text.Contains("탐색")
                                           && !selectedDifficulty.text.Contains("준비 중")
-                                          && difficulty1?.image != null
-                                          && difficulty3?.image != null
-                                          && difficulty3.image.color != difficulty1.image.color
+                                          && HasDistinctSelectionVisual(
+                                              difficulty3, difficulty1)
                                            && setupConfirm != null
                                            && setupConfirm.interactable
                                            && ruleDetails != null
@@ -922,9 +927,8 @@ namespace TilePuzzle.Editor
                 bool secondIsImplemented = selectedDifficulty != null
                                            && selectedDifficulty.text.Contains("난이도 2")
                                            && !selectedDifficulty.text.Contains("준비 중")
-                                           && difficulty2?.image != null
-                                           && difficulty4?.image != null
-                                           && difficulty2.image.color != difficulty4.image.color
+                                           && HasDistinctSelectionVisual(
+                                               difficulty2, difficulty4)
                                            && setupConfirm != null
                                            && setupConfirm.interactable;
                 screen.SetSelectedDifficulty(GameDifficulty.Difficulty1);
@@ -935,7 +939,8 @@ namespace TilePuzzle.Editor
                 bool returnsToMainMenu = setupPanel != null
                                          && !setupPanel.activeSelf
                                          && start != null && start.interactable
-                                         && ranking != null && ranking.interactable;
+                                         && ranking != null && ranking.interactable
+                                         && tutorial != null && tutorial.interactable;
                 Require(startsOnMainMenu && opensSeparateSetup
                                          && thirdIsImplemented && secondIsImplemented
                                          && normalShowsTutorial && returnsToMainMenu,
@@ -1253,10 +1258,10 @@ namespace TilePuzzle.Editor
                     && !giftBackground.activeSelf
                     && giftShapes.Length >= 5
                     && shapesDoNotBlockInput
-                    && tile.GetComponent<Outline>() == null,
+                    && tile.GetComponent<Outline>() != null,
                 TilePrefabPath + "/rewardGiftBackground",
                 "Reward tile must use a non-blocking gift-box background, "
-                + "stay hidden by default, and have no outline.");
+                + "stay hidden by default, and support a brass state outline.");
             if (giftBackground == null)
             {
                 return;
@@ -1276,6 +1281,16 @@ namespace TilePuzzle.Editor
                 Text instanceNumber =
                     instanceSerialized.FindProperty("numberText")
                         ?.objectReferenceValue as Text;
+                Outline instanceOutline =
+                    instanceSerialized.FindProperty("stateOutline")
+                        ?.objectReferenceValue as Outline;
+                Text instanceMarker =
+                    instanceSerialized.FindProperty("stateMarkerText")
+                        ?.objectReferenceValue as Text;
+                typeof(TileView).GetMethod(
+                    "Awake",
+                    BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.Invoke(instanceTile, null);
                 instanceTile.SetPresentation(
                     11,
                     new TilePresentationState(
@@ -1283,14 +1298,21 @@ namespace TilePuzzle.Editor
                 Require(instanceGift != null
                         && instanceGift.activeSelf
                         && instanceBackground != null
-                        && instanceBackground.color.r >= 0.99f
-                        && instanceBackground.color.g >= 0.8f
+                        && ColorsApproximatelyEqual(
+                            instanceBackground.color,
+                            PuzzleUiTheme.DefaultTile)
                         && instanceNumber != null
                         && instanceNumber.text == "11"
-                        && !instanceNumber.text.Contains("↔"),
+                        && instanceMarker != null
+                        && instanceMarker.gameObject.activeSelf
+                        && instanceMarker.text.Contains("↔")
+                        && instanceOutline != null
+                        && ColorsApproximatelyEqual(
+                            instanceOutline.effectColor,
+                            PuzzleUiTheme.DefaultReward),
                     TilePrefabPath + "/rewardGiftBackground/reward",
-                    "Reward presentation must show a bright gift background "
-                    + "and a plain number without the exchange symbol.");
+                    "Reward presentation must retain the wooden tile and plain "
+                    + "number while showing a brass outline, gift, and marker.");
                 instanceTile.SetPresentation(
                     11, TilePresentationState.Normal(true));
                 Require(instanceGift != null && !instanceGift.activeSelf,
@@ -1499,6 +1521,50 @@ namespace TilePuzzle.Editor
                 values.AddRange(root.GetComponentsInChildren<T>(true));
             }
             return values;
+        }
+
+        private static bool HasDistinctSelectionVisual(
+            Button selected,
+            Button normal)
+        {
+            if (selected == null || normal == null)
+            {
+                return false;
+            }
+
+            if (selected.image != null && normal.image != null
+                && !ColorsApproximatelyEqual(
+                    selected.image.color, normal.image.color))
+            {
+                return true;
+            }
+
+            Outline selectedOutline = selected.GetComponent<Outline>();
+            Outline normalOutline = normal.GetComponent<Outline>();
+            if (selectedOutline != null && normalOutline != null
+                && (!ColorsApproximatelyEqual(
+                        selectedOutline.effectColor,
+                        normalOutline.effectColor)
+                    || selectedOutline.effectDistance
+                        != normalOutline.effectDistance))
+            {
+                return true;
+            }
+
+            Text selectedLabel = selected.GetComponentInChildren<Text>(true);
+            Text normalLabel = normal.GetComponentInChildren<Text>(true);
+            return selectedLabel != null && normalLabel != null
+                   && (!ColorsApproximatelyEqual(
+                           selectedLabel.color, normalLabel.color)
+                       || selectedLabel.fontStyle != normalLabel.fontStyle);
+        }
+
+        private static bool ColorsApproximatelyEqual(Color left, Color right)
+        {
+            return Mathf.Abs(left.r - right.r) < 0.01f
+                   && Mathf.Abs(left.g - right.g) < 0.01f
+                   && Mathf.Abs(left.b - right.b) < 0.01f
+                   && Mathf.Abs(left.a - right.a) < 0.01f;
         }
 
         private static void Require(bool condition, string context, string message)

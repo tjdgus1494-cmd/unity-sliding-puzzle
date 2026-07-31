@@ -1,0 +1,32 @@
+Unity Tile Puzzle UI Screenshot Capture
+Generated UTC: 2026-07-29T02:36:37.2944431Z
+Source: real project prefab instances rendered in a temporary, unsaved editor scene.
+Coverage: login, main menu, stage selection, 3x3 Normal game, 5x5 Hard game, 4x4 tutorial demo, ranking, result.
+Representative board tiles and ranking rows are staged from the real Tile.prefab and RankingRow.prefab. Values are display-only and do not run gameplay logic.
+Limitation: captures verify prefab visual layout, dimensions, and non-blank output; they do not constitute a Play Mode interaction or device safe-area test.
+
+resolution	capture	bytes	sampledColors	luminanceRange	sha256	path
+720x1280	01-login	52376	131	205	605b22a702cf71e0bfbda8b85160bc87cef742d0e82b5b0a8bd103db329b88fd	Validation/UiScreenshots/720x1280/01-login.png
+720x1280	02-main-menu	49894	138	205	21cc1535464e9b4e9e47f286b76fbd5d7ea4d7a6d8e4e28f1042ddf4cb08a2e1	Validation/UiScreenshots/720x1280/02-main-menu.png
+720x1280	03-stage-selection	91921	275	205	a27b42b04b7ccdefbcf26753d8d9d9204d1f675644d2b3e5daeda539f04d386b	Validation/UiScreenshots/720x1280/03-stage-selection.png
+720x1280	04-game-3x3-normal	55659	142	205	59470845f16128c4c7c1070f0ef7a3eb8595612ff5d43adf6fd6cd5aaf543e2d	Validation/UiScreenshots/720x1280/04-game-3x3-normal.png
+720x1280	05-game-5x5-hard	80954	264	199	3607a027bdc85a1ab506bbc8aab449678143c1d3ae2cfddf3c8cc10d27331887	Validation/UiScreenshots/720x1280/05-game-5x5-hard.png
+720x1280	06-tutorial-4x4-demo	81156	202	205	33cb451eccfd0c87f96149cbcd47a86b664950128b284bcb39b4d09af2d777a8	Validation/UiScreenshots/720x1280/06-tutorial-4x4-demo.png
+720x1280	07-ranking	70879	214	205	5990646eec10aaba9400371fa178ea4ecdd9ca7ae041682540db92ac2062bb47	Validation/UiScreenshots/720x1280/07-ranking.png
+720x1280	08-result	66581	173	206	0ef6bbd11e543553f070205263aec4c3a5e6e2f8db2ab1e81470f0a5c85dbadf	Validation/UiScreenshots/720x1280/08-result.png
+1080x1920	01-login	100725	137	205	3b3d7e6567252e27e708762054f13d58e3a5f036d570fde3bfc5284f1f0e9735	Validation/UiScreenshots/1080x1920/01-login.png
+1080x1920	02-main-menu	97636	150	205	b064c2f8130b388fda636579422d9d5cefc2b31b0558ad260e6b79360ec0bc62	Validation/UiScreenshots/1080x1920/02-main-menu.png
+1080x1920	03-stage-selection	175946	282	205	2bcaa50d4fafd02ca5ab7dd0342706667aa6dc0ab1626597f52ea3e710f567e7	Validation/UiScreenshots/1080x1920/03-stage-selection.png
+1080x1920	04-game-3x3-normal	106755	149	205	fc5e75246afeaf8e025a17a5a1cc1accd47a9cb48a7abde88ed30cdf74ab7c71	Validation/UiScreenshots/1080x1920/04-game-3x3-normal.png
+1080x1920	05-game-5x5-hard	154480	282	205	f80c11d58658422503ebf6fd819ee97b4d36821d6b8ed9ac4af18647d7aff8b6	Validation/UiScreenshots/1080x1920/05-game-5x5-hard.png
+1080x1920	06-tutorial-4x4-demo	155217	216	205	81340cb13b42a5344681d42a14f81480f42e4d88a231cd412a1c2f6ccaf1156c	Validation/UiScreenshots/1080x1920/06-tutorial-4x4-demo.png
+1080x1920	07-ranking	138767	195	205	3b2da37b99be480370f96d84a74d485ea6489e35e37b2830bd408737dbc7aaa8	Validation/UiScreenshots/1080x1920/07-ranking.png
+1080x1920	08-result	127112	172	205	ddcd03427785965bcc1e154c2d0a020f6f9048e34293d47fa0199541ba55ad16	Validation/UiScreenshots/1080x1920/08-result.png
+1440x2560	01-login	161445	141	205	0c9435f1cf3b267a765af14e61905fc16d23b018a226a227b6b237ee5391089a	Validation/UiScreenshots/1440x2560/01-login.png
+1440x2560	02-main-menu	156238	154	206	78c560fa139042113e3a752428c57fedeed25b5f484e858bfd269614e14186b6	Validation/UiScreenshots/1440x2560/02-main-menu.png
+1440x2560	03-stage-selection	279511	261	205	68a4206b4a542a56f8a01ed4778e0979eb9d85cea68a3ec8fcaaed34894e4d09	Validation/UiScreenshots/1440x2560/03-stage-selection.png
+1440x2560	04-game-3x3-normal	172194	152	205	111f639ca500f2ff52143d79857d38739cccdb03cc3c08adb4f76f10ca4137bf	Validation/UiScreenshots/1440x2560/04-game-3x3-normal.png
+1440x2560	05-game-5x5-hard	247335	268	200	e585534949cf6d74192761008f957deab4f2e9327bdac4d94f71651668d9650b	Validation/UiScreenshots/1440x2560/05-game-5x5-hard.png
+1440x2560	06-tutorial-4x4-demo	248790	209	205	4f3e2817cd5b483bc3ff467e516879a5ed0fa2fc72e6a37541dadc92feaa5fe9	Validation/UiScreenshots/1440x2560/06-tutorial-4x4-demo.png
+1440x2560	07-ranking	221866	190	205	b6212803cf12e37353513261fd8bb72b4392b431d6e0ea32e9d8aa8788638394	Validation/UiScreenshots/1440x2560/07-ranking.png
+1440x2560	08-result	203044	164	205	8d20c998fd55a80689a8dad033f851bae00006802774f05c9446e901437dcdd3	Validation/UiScreenshots/1440x2560/08-result.png

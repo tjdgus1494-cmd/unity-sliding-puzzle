@@ -57,7 +57,8 @@ namespace TilePuzzle
         private HardRuleModifier selectedHardRules = HardRuleModifier.None;
         private HardRuleModifier currentOfficialRules = HardRuleModifier.None;
         private bool currentRunIsCustomHardSetup;
-        private const HardStartPerk HardStartBonus = HardStartPerk.None;
+        private const HardStartPerk HardStartBonus =
+            HardStartPerk.JumpCharge;
         private HardSpecialSelection specialSelection;
         private readonly HashSet<int> selectedTileValues = new HashSet<int>();
         private readonly HashSet<int> correctionPreviewValues = new HashSet<int>();
@@ -694,6 +695,7 @@ namespace TilePuzzle
             {
                 gameScreen.SetHardStatus(
                     "방금 움직인 타일은 즉시 되돌릴 수 없습니다. 다른 타일을 먼저 이동하세요.");
+                gameScreen.PlayInvalidTileFeedback(tileIndex);
                 ShowRuleSituationOnce(
                     HardRuleModifier.ImmediateUndoLock,
                     HardRuleToastPriority.UndoBlocked);
@@ -702,6 +704,7 @@ namespace TilePuzzle
             int destinationLogicalIndex = boardModel.EmptyIndex;
             if (!boardModel.TryMove(tileIndex))
             {
+                gameScreen.PlayInvalidTileFeedback(tileIndex);
                 return;
             }
 
@@ -727,6 +730,7 @@ namespace TilePuzzle
             moveCount++;
             gameScreen.SetMoveCount(moveCount);
             RefreshCurrentBoard(true);
+            gameScreen.PlayTileMoveFeedback(destinationLogicalIndex);
             if (boardModel.IsSolved()) CompleteGame();
             else if (hintVisible) RefreshHint();
             RefreshHardControls();
@@ -1317,6 +1321,9 @@ namespace TilePuzzle
                 selectedTileValues,
                 correctionPreviewValues,
                 jumpCandidateIndices,
+                specialSelection == HardSpecialSelection.Jump,
+                firstExchangeValue,
+                secondExchangeValue,
                 specialSelection == HardSpecialSelection.Jump);
             gameScreen.RefreshBoardPresentation(
                 boardModel.Tiles, presentation, hardModeRuntime.VisualQuarterTurns);
@@ -1347,7 +1354,8 @@ namespace TilePuzzle
                 normalPlay && hardModeRuntime.ExchangeUses > 0,
                 hasJumpCandidate,
                 selectionActive,
-                confirmInteractable);
+                confirmInteractable,
+                specialSelection == HardSpecialSelection.Jump);
             bool guideInteractable = HardRuleGuidePolicy.CanOpenManual(
                 currentGameMode,
                 hardModeRuntime.Phase,

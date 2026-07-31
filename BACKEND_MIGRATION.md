@@ -23,15 +23,9 @@ Neither local JSON file is deleted after synchronization.
 - A saved legacy ID without a token calls `/api/v1/auth/migrate-local`.
 - An existing token is verified through `/api/v1/auth/session`.
 - A transient network failure permits the existing offline login flow.
-- Normal logout and return-to-login clear only runtime authentication. The
-  saved public code and token remain available for the next login.
-- Replacing an existing account requires the separate **New ID reset** action
-  and a second confirmation. A confirmed reset deletes the public code and
-  token but keeps the random installation device GUID.
+- Logout deletes the public code and token but keeps the random installation
+  device GUID.
 - A rejected/expired token is not silently re-registered.
-- There is no email/password recovery. If the only bearer token is deleted,
-  presenting the public eight-digit code cannot recover the same server
-  account; the code is display data rather than an authentication secret.
 
 `PlayerPrefs` token storage is only a prototype fallback. A production mobile
 build should replace it with Keychain/Keystore-backed secure storage.
@@ -79,6 +73,12 @@ The command-line validator is:
 TilePuzzle.Editor.BackendMigrationValidator.ValidateFromCommandLine
 ```
 
+The full regression entry point is:
+
+```text
+TilePuzzle.Editor.FullRegressionValidator.ValidateFromCommandLine
+```
+
 ## Files intentionally preserved
 
 - MainMenuScene and GameScene
@@ -87,3 +87,5 @@ TilePuzzle.Editor.BackendMigrationValidator.ValidateFromCommandLine
 - Puzzle generation, movement, solvability, Hard rules, exchange, jump,
   tutorial, result-popup, and navigation logic
 - Historical `tile_puzzle_records.json`
+
+Git commit and push are intentionally not part of this migration.

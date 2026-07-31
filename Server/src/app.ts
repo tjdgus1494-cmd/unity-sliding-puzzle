@@ -16,7 +16,9 @@ import { TokenService } from "./services/tokenService.js";
 export function createApp(config: AppConfig, pool: Pool): Express {
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", false);
+  // Caddy runs on the same VM and is the only public entry point.
+  // Trust only loopback proxy headers so req.ip remains the real client IP.
+  app.set("trust proxy", "loopback");
   app.use(requestId);
   app.use(
     express.json({

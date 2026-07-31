@@ -24,13 +24,10 @@ namespace TilePuzzle.Editor
         private const string GameScene =
             "Assets/_project/Scenes/GameScene.unity";
 
-        [InitializeOnLoadMethod]
-        private static void ScheduleOpenEditorMigration()
+        [MenuItem("Tools/Tile Puzzle/UI/Rebuild Hard Mode UI")]
+        private static void RunFromMenu()
         {
-            if (!Application.isBatchMode)
-            {
-                EditorApplication.delayCall += ApplyTutorialUiIfNeeded;
-            }
+            RunFromCommandLine();
         }
 
         public static void RunFromCommandLine()
@@ -62,67 +59,6 @@ namespace TilePuzzle.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log("[HardModeUiPrefabMigration] PASS: compact game HUD was created.");
-        }
-
-        private static void ApplyTutorialUiIfNeeded()
-        {
-            if (EditorApplication.isCompiling || EditorApplication.isUpdating)
-            {
-                EditorApplication.delayCall += ApplyTutorialUiIfNeeded;
-                return;
-            }
-
-            GameObject gamePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                GameScreenPrefab);
-            GameObject menuPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
-                MainMenuPrefab);
-            bool gameReady = gamePrefab != null
-                             && FindNamed<Button>(gamePrefab.transform,
-                                 "TutorialExitButton") != null
-                             && FindNamed<Button>(gamePrefab.transform,
-                                 "TutorialBlindPracticeButton") != null
-                             && FindNamed<Button>(gamePrefab.transform,
-                                 "TutorialExchangeActionButton") != null
-                             && FindNamed<Button>(gamePrefab.transform,
-                                 "TutorialJumpActionButton") != null
-                             && FindNamed<Button>(gamePrefab.transform,
-                                 "RewardBoxInfoPanel") != null
-                             && FindNamed<Button>(gamePrefab.transform,
-                                 "FullBoardPreviewPerkButton") == null
-                             && FindNamed<Button>(gamePrefab.transform,
-                                 "ExtraTimePerkButton") == null
-                             && FindNamed<Button>(gamePrefab.transform,
-                                 "JumpChargePerkButton") == null
-                             && IsTutorialCaptionAboveBoard(gamePrefab)
-                             && FindNamed<Button>(gamePrefab.transform,
-                                 "RankingButton") == null;
-            bool menuReady = menuPrefab != null
-                             && FindNamed<Button>(menuPrefab.transform,
-                                 "TutorialExitButton") != null
-                             && FindNamed<Button>(menuPrefab.transform,
-                                 "TutorialBlindPracticeButton") != null
-                             && FindNamed<Button>(menuPrefab.transform,
-                                 "TutorialExchangeActionButton") != null
-                             && FindNamed<Button>(menuPrefab.transform,
-                                 "TutorialJumpActionButton") != null;
-            if (gameReady && menuReady)
-            {
-                return;
-            }
-
-            try
-            {
-                BuildMainMenuDifficultySelection();
-                BuildGameHardModeUi();
-                AssetDatabase.SaveAssets();
-                AssetDatabase.Refresh();
-                Debug.Log(
-                    "[HardModeUiPrefabMigration] PASS: tutorial UX prefabs auto-migrated.");
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-            }
         }
 
         private static void BuildPlayerEntryLogout()
@@ -174,7 +110,8 @@ namespace TilePuzzle.Editor
                 }
 
                 Transform setupPanel = EnsurePanel(
-                    root.transform, "GameSetupPanel", new Color32(11, 19, 35, 255));
+                    root.transform, "GameSetupPanel",
+                    PuzzleUiTheme.DefaultSurface);
                 Stretch(setupPanel as RectTransform);
                 setupPanel.SetAsLastSibling();
 
@@ -187,7 +124,7 @@ namespace TilePuzzle.Editor
                 }
                 stagePanel.SetParent(setupPanel, false);
                 ConfigureRect(stagePanel as RectTransform,
-                    new Vector2(0f, 350f), new Vector2(760f, 240f));
+                    new Vector2(0f, 360f), new Vector2(820f, 300f));
 
                 Transform legacyPanel = content.Find("ModeSelectionPanel")
                                         ?? setupPanel.Find("ModeSelectionPanel");
@@ -233,26 +170,47 @@ namespace TilePuzzle.Editor
                     new Vector2(0f, -220f), new Vector2(720f, 40f),
                     "보드 크기와 난이도는 서로 독립적으로 선택됩니다.", 20);
 
-                ConfigureRect(panel as RectTransform, new Vector2(0f, -5f),
-                    new Vector2(760f, 470f));
+                ConfigureRect(panel as RectTransform, new Vector2(0f, -55f),
+                    new Vector2(760f, 440f));
                 Text setupTitle = EnsureTextClone(
                     textTemplate, setupPanel, "GameSetupTitleText",
                     new Vector2(0f, 650f), new Vector2(760f, 80f),
                     "게임 설정", 42);
-                setupTitle.fontStyle = FontStyle.Bold;
+                setupTitle.fontStyle = FontStyle.Normal;
                 Button setupConfirm = EnsureButtonClone(
                     buttonTemplate, setupPanel, "SetupConfirmButton",
-                    new Vector2(0f, -350f), new Vector2(560f, 105f),
-                    "이 설정으로 시작");
+                    new Vector2(0f, -385f), new Vector2(560f, 100f),
+                    "게임 시작");
                 Button setupBack = EnsureButtonClone(
                     buttonTemplate, setupPanel, "SetupBackButton",
-                    new Vector2(0f, -490f), new Vector2(560f, 100f),
+                    new Vector2(0f, -515f), new Vector2(560f, 90f),
                     "메인 메뉴로 돌아가기");
                 setupPanel.gameObject.SetActive(false);
 
-                Move(content, "StartButton", new Vector2(0f, 90f));
-                Move(content, "RankingButton", new Vector2(0f, -70f));
-                Move(content, "ReturnToLoginButton", new Vector2(0f, -230f));
+                Button mainStart = FindNamed<Button>(content, "StartButton");
+                Button mainRanking = FindNamed<Button>(content, "RankingButton");
+                Button mainReturn = FindNamed<Button>(content, "ReturnToLoginButton");
+                Button mainTutorial = EnsureButtonClone(
+                    buttonTemplate, content, "TutorialButton",
+                    new Vector2(-175f, -70f), new Vector2(330f, 88f),
+                    "튜토리얼");
+                if (mainStart != null)
+                {
+                    ConfigureRect(mainStart.GetComponent<RectTransform>(),
+                        new Vector2(0f, 100f), new Vector2(560f, 105f));
+                    Text startLabel = mainStart.GetComponentInChildren<Text>(true);
+                    if (startLabel != null) startLabel.text = "게임 시작";
+                }
+                if (mainRanking != null)
+                {
+                    ConfigureRect(mainRanking.GetComponent<RectTransform>(),
+                        new Vector2(175f, -70f), new Vector2(330f, 88f));
+                }
+                if (mainReturn != null)
+                {
+                    ConfigureRect(mainReturn.GetComponent<RectTransform>(),
+                        new Vector2(0f, -220f), new Vector2(440f, 82f));
+                }
                 Transform legacyLogout = content.Find("LogoutButton");
                 if (legacyLogout != null)
                 {
@@ -267,6 +225,7 @@ namespace TilePuzzle.Editor
                 SetReference(controller, "difficulty3Button", difficulty3);
                 SetReference(controller, "difficulty4Button", difficulty4);
                 SetReference(controller, "selectedDifficultyText", selectedDifficulty);
+                SetReference(controller, "tutorialButton", mainTutorial);
                 HardRuleGuidePanelController guidePanel = EnsureHardRuleGuidePanel(
                     root.transform, buttonTemplate, textTemplate);
                 SetReference(controller, "ruleDetailsButton", ruleDetails);
@@ -314,7 +273,7 @@ namespace TilePuzzle.Editor
                     new Vector2(0f, -350f), new Vector2(900f, 60f), string.Empty, 23);
                 Text ruleToast = EnsureTextClone(textTemplate, hud, "RuleToastText",
                     new Vector2(0f, -275f), new Vector2(880f, 90f), string.Empty, 24);
-                ruleToast.fontStyle = FontStyle.Bold;
+                ruleToast.fontStyle = FontStyle.Normal;
 
                 Button exchange = EnsureButtonClone(buttonTemplate, hud, "ExchangeButton",
                     new Vector2(-250f, -420f), new Vector2(230f, 70f), "숫자 교환");
@@ -336,16 +295,37 @@ namespace TilePuzzle.Editor
                 if (contextActionLabel != null) contextActionLabel.text = "힌트 보기";
                 ConfigureRect(buttonTemplate.GetComponent<RectTransform>(),
                     new Vector2(320f, 810f), new Vector2(180f, 80f));
-                Move(root.transform, "ShuffleButton", new Vector2(0f, -600f));
-                Move(root.transform, "MainMenuButton", new Vector2(0f, -720f));
+                Button backButton = FindNamed<Button>(
+                    root.transform, "MainMenuButton");
+                if (backButton != null)
+                {
+                    ConfigureRect(backButton.GetComponent<RectTransform>(),
+                        new Vector2(-320f, 810f), new Vector2(180f, 80f));
+                    Text backLabel = backButton.GetComponentInChildren<Text>(true);
+                    if (backLabel != null) backLabel.text = "돌아가기";
+                }
+                Button restartButton = FindNamed<Button>(
+                    root.transform, "RestartButton");
+                Button shuffleButton = FindNamed<Button>(
+                    root.transform, "ShuffleButton");
+                if (restartButton != null)
+                {
+                    ConfigureRect(restartButton.GetComponent<RectTransform>(),
+                        new Vector2(-170f, -635f), new Vector2(290f, 72f));
+                }
+                if (shuffleButton != null)
+                {
+                    ConfigureRect(shuffleButton.GetComponent<RectTransform>(),
+                        new Vector2(170f, -635f), new Vector2(290f, 72f));
+                }
 
                 Transform overlay = EnsurePanel(root.transform, "StartPerkOverlay",
-                    new Color32(8, 14, 28, 245));
+                    PuzzleUiTheme.DefaultSurface);
                 Stretch(overlay as RectTransform);
                 Text overlayTitle = EnsureTextClone(textTemplate, overlay, "TitleText",
                     new Vector2(0f, 720f), new Vector2(800f, 80f),
                     "하드 모드 설정", 38);
-                overlayTitle.fontStyle = FontStyle.Bold;
+                overlayTitle.fontStyle = FontStyle.Normal;
                 EnsureTextClone(textTemplate, overlay, "DescriptionText",
                     new Vector2(0f, 640f), new Vector2(860f, 90f),
                     "난이도에 맞는 규칙이 자동 적용됩니다.\n게임 시작 시 전체 보드를 5초간 공개합니다.", 24);
@@ -353,7 +333,7 @@ namespace TilePuzzle.Editor
                 Text hardDifficulty = EnsureTextClone(textTemplate, overlay,
                     "HardDifficultyText", new Vector2(0f, 535f),
                     new Vector2(820f, 60f), "난이도 2 · 기억", 30);
-                hardDifficulty.fontStyle = FontStyle.Bold;
+                hardDifficulty.fontStyle = FontStyle.Normal;
                 Text officialRules = EnsureTextClone(textTemplate, overlay,
                     "OfficialRulesText", new Vector2(0f, 465f),
                     new Vector2(860f, 70f), "자동 적용 규칙: 블라인드", 23);
@@ -362,7 +342,7 @@ namespace TilePuzzle.Editor
                 Text ruleTitle = EnsureTextClone(textTemplate, overlay,
                     "BalanceRuleTitleText", new Vector2(0f, 385f),
                     new Vector2(800f, 55f), "밸런스 테스트 규칙 (복수 선택)", 28);
-                ruleTitle.fontStyle = FontStyle.Bold;
+                ruleTitle.fontStyle = FontStyle.Normal;
                 Button blindRule = EnsureButtonClone(buttonTemplate, overlay,
                     "BlindRuleButton", new Vector2(-210f, 300f),
                     new Vector2(380f, 80f), "블라인드 +15초");
@@ -379,7 +359,7 @@ namespace TilePuzzle.Editor
                 Text perkTitle = EnsureTextClone(textTemplate, overlay, "PerkTitleText",
                     new Vector2(0f, 25f), new Vector2(800f, 55f),
                     "노란 보상 상자", 28);
-                perkTitle.fontStyle = FontStyle.Bold;
+                perkTitle.fontStyle = FontStyle.Normal;
                 Button guidePreview = EnsureButtonClone(buttonTemplate, overlay,
                     "BalanceGuidePreviewButton", new Vector2(-210f, 110f),
                     new Vector2(380f, 64f), "규칙 안내 미리 보기");
@@ -397,12 +377,13 @@ namespace TilePuzzle.Editor
                     + "정답 위치에 맞히면 숫자 교환 1회를 획득합니다.");
                 rewardBoxInfo.interactable = false;
                 ColorBlock rewardBoxColors = rewardBoxInfo.colors;
-                rewardBoxColors.disabledColor = new Color32(255, 216, 64, 255);
+                rewardBoxColors.disabledColor =
+                    PuzzleUiTheme.DefaultSecondaryBackground;
                 rewardBoxInfo.colors = rewardBoxColors;
                 Text rewardBoxText = rewardBoxInfo.GetComponentInChildren<Text>(true);
                 if (rewardBoxText != null)
                 {
-                    rewardBoxText.color = new Color32(74, 44, 0, 255);
+                    rewardBoxText.color = PuzzleUiTheme.DefaultPrimaryText;
                 }
                 Text setupSummary = EnsureTextClone(textTemplate, overlay,
                     "HardSetupSummaryText", new Vector2(0f, -185f),
@@ -410,7 +391,7 @@ namespace TilePuzzle.Editor
                     "선택 규칙: 없음\n제한 시간: 03:00  |  시작 시 전체 5초 공개", 23);
                 Button setupConfirm = EnsureButtonClone(buttonTemplate, overlay,
                     "HardSetupConfirmButton", new Vector2(0f, -310f),
-                    new Vector2(520f, 85f), "이 설정으로 시작");
+                    new Vector2(520f, 85f), "게임 시작");
                 setupConfirm.interactable = true;
                 guidePreview.gameObject.SetActive(false);
                 guideReset.gameObject.SetActive(false);
@@ -500,20 +481,20 @@ namespace TilePuzzle.Editor
             Text textTemplate)
         {
             Transform overlay = EnsurePanel(
-                parent, "HardRuleGuidePanel", new Color32(3, 8, 18, 248));
+                parent, "HardRuleGuidePanel", PuzzleUiTheme.DefaultSurface);
             Stretch(overlay as RectTransform);
             HardRuleGuidePanelController controller =
                 overlay.GetComponent<HardRuleGuidePanelController>()
                 ?? overlay.gameObject.AddComponent<HardRuleGuidePanelController>();
 
             Transform dialog = EnsurePanel(
-                overlay, "Dialog", new Color32(17, 28, 48, 255));
+                overlay, "Dialog", PuzzleUiTheme.DefaultSurface);
             ConfigureRect(dialog as RectTransform, Vector2.zero, new Vector2(900f, 1600f));
 
             Text title = EnsureTextClone(textTemplate, dialog, "TitleText",
                 new Vector2(-100f, 700f), new Vector2(560f, 80f),
                 "현재 적용 규칙", 38);
-            title.fontStyle = FontStyle.Bold;
+            title.fontStyle = FontStyle.Normal;
             Text difficulty = EnsureTextClone(textTemplate, dialog, "DifficultyText",
                 new Vector2(0f, 600f), new Vector2(800f, 100f),
                 "난이도 2 · 기억\n블라인드", 26);
@@ -527,7 +508,7 @@ namespace TilePuzzle.Editor
                                ?? ruleListPage.Find("ScrollView")
                                ?? EnsurePanel(
                                    ruleListPage, "ScrollView",
-                                   new Color32(9, 17, 31, 255));
+                                   PuzzleUiTheme.DefaultBoardRecess);
             scroll.SetParent(ruleListPage, false);
             ConfigureRect(scroll as RectTransform,
                 new Vector2(0f, 345f), new Vector2(720f, 105f));
@@ -624,7 +605,7 @@ namespace TilePuzzle.Editor
                 ?? demoBoardArea.gameObject.AddComponent<PuzzleBoardView>();
 
             Transform demoBoardPanel = EnsurePanel(
-                demoBoardArea, "BoardPanel", new Color32(9, 17, 31, 255));
+                demoBoardArea, "BoardPanel", PuzzleUiTheme.DefaultBoardRecess);
             ConfigureRect(demoBoardPanel as RectTransform,
                 Vector2.zero, new Vector2(590f, 590f));
             GridLayoutGroup demoGrid =
@@ -669,27 +650,27 @@ namespace TilePuzzle.Editor
                 "규칙 목록으로");
             Button tutorialBlindPractice = EnsureButtonClone(
                 buttonTemplate, detailPage, "TutorialBlindPracticeButton",
-                new Vector2(-235f, -365f), new Vector2(210f, 64f),
+                new Vector2(-175f, -350f), new Vector2(330f, 60f),
                 "블라인드");
             Button tutorialFogPractice = EnsureButtonClone(
                 buttonTemplate, detailPage, "TutorialFogPracticeButton",
-                new Vector2(0f, -365f), new Vector2(210f, 64f),
+                new Vector2(175f, -350f), new Vector2(330f, 60f),
                 "주변 시야");
             Button tutorialUndoPractice = EnsureButtonClone(
                 buttonTemplate, detailPage, "TutorialUndoPracticeButton",
-                new Vector2(235f, -365f), new Vector2(210f, 64f),
+                new Vector2(-175f, -425f), new Vector2(330f, 60f),
                 "되돌리기 금지");
             Button tutorialRotationPractice = EnsureButtonClone(
                 buttonTemplate, detailPage, "TutorialRotationPracticeButton",
-                new Vector2(-235f, -445f), new Vector2(210f, 64f),
+                new Vector2(175f, -425f), new Vector2(330f, 60f),
                 "90° 회전");
             Button tutorialRewardExchangePractice = EnsureButtonClone(
                 buttonTemplate, detailPage, "TutorialRewardExchangePracticeButton",
-                new Vector2(0f, -445f), new Vector2(210f, 64f),
+                new Vector2(-175f, -500f), new Vector2(330f, 60f),
                 "노란 타일 + 교환");
             Button tutorialJumpPractice = EnsureButtonClone(
                 buttonTemplate, detailPage, "TutorialJumpPracticeButton",
-                new Vector2(235f, -445f), new Vector2(210f, 64f),
+                new Vector2(175f, -500f), new Vector2(330f, 60f),
                 "점프");
             HardRuleGuideDemoController demoController =
                 detailPage.GetComponent<HardRuleGuideDemoController>()

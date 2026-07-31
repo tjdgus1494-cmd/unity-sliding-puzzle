@@ -12,12 +12,12 @@ namespace TilePuzzle
         [SerializeField] private Text clearTimeText;
         [SerializeField] private Text playerIdText;
 
-        private static readonly Color NormalColor = Color.white;
-        private static readonly Color AlternateColor = new Color32(247, 248, 251, 255);
-        private static readonly Color GoldColor = new Color32(255, 232, 142, 255);
-        private static readonly Color SilverColor = new Color32(224, 229, 236, 255);
-        private static readonly Color BronzeColor = new Color32(222, 177, 135, 255);
-        private static readonly Color TextColor = new Color32(22, 28, 42, 255);
+        private static readonly Color NormalColor = PuzzleUiTheme.DefaultSurface;
+        private static readonly Color AlternateColor =
+            PuzzleUiTheme.DefaultSecondaryBackground;
+        private static readonly Color CurrentPlayerColor =
+            new Color32(231, 239, 226, 255);
+        private static readonly Color TextColor = PuzzleUiTheme.DefaultPrimaryText;
 
         public void SetData(int rank, GameRecord record, bool isCurrentPlayer, bool alternate)
         {
@@ -46,22 +46,20 @@ namespace TilePuzzle
             if (playerIdText != null)
             {
                 playerIdText.text = record.playerId;
-                playerIdText.fontStyle = isCurrentPlayer ? FontStyle.Bold : FontStyle.Normal;
+                playerIdText.fontStyle = FontStyle.Normal;
                 playerIdText.color = TextColor;
             }
             if (background != null)
             {
-                background.color = rank switch
-                {
-                    1 => GoldColor,
-                    2 => SilverColor,
-                    3 => BronzeColor,
-                    _ => alternate ? AlternateColor : NormalColor
-                };
+                background.color = isCurrentPlayer
+                    ? CurrentPlayerColor
+                    : alternate ? AlternateColor : NormalColor;
             }
             if (currentPlayerOutline != null)
             {
                 currentPlayerOutline.enabled = isCurrentPlayer;
+                currentPlayerOutline.effectColor = PuzzleUiTheme.DefaultAccent;
+                currentPlayerOutline.effectDistance = new Vector2(3f, 0f);
             }
         }
     }

@@ -474,10 +474,7 @@ namespace TilePuzzle
 
         private static void SetSelected(Button button, bool selected)
         {
-            if (button?.image == null) return;
-            button.image.color = selected
-                ? new Color(0.22f, 0.68f, 0.42f, 1f)
-                : new Color(0.24f, 0.47f, 0.95f, 1f);
+            PuzzleUiTheme.ApplySegmentSelection(button, selected);
         }
 
         private static PuzzleTutorialTopic GetTopic(HardRuleModifier rule)
