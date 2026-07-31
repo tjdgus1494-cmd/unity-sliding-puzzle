@@ -8,11 +8,23 @@
 /[Mm]emoryCaptures/
 /[Rr]ecordings/
 /UserSettings/
+/.utmp/
 
 # Local backups and exports
 /CleanupBackup/
 /Legacy-before-cleanup/
 /ExportedObj/
+/.ssh/
+/Assets/_Recovery/0 (1).unity
+/Assets/_Recovery/0 (1).unity.meta
+
+# Local credentials and signing material
+*.key
+*.pem
+*.pfx
+*.p12
+*.jks
+*.keystore
 
 # IDE and editor files
 /.vs/
@@ -46,8 +58,10 @@ sysinfo.txt
 
 # Archives, backups, and temporary files
 *.zip
+*.tar.gz
 *.7z
 *.rar
 *.bak
+*.log
 *.tmp
 

@@ -205,6 +205,16 @@ namespace TilePuzzle
             boardView?.AnimateQuarterTurn(duration, clockwise);
         }
 
+        public void PlayTileMoveFeedback(int logicalIndex)
+        {
+            boardView?.PlayMoveFeedback(logicalIndex);
+        }
+
+        public void PlayInvalidTileFeedback(int logicalIndex)
+        {
+            boardView?.PlayInvalidFeedback(logicalIndex);
+        }
+
         public void DisableBoardInput()
         {
             boardView?.DisableInput();
@@ -240,6 +250,10 @@ namespace TilePuzzle
             bool hard = gameMode == GameMode.Hard;
             currentModeIsHard = hard;
             hardModeHud?.SetActive(hard);
+            if (elapsedTimeText != null)
+            {
+                elapsedTimeText.gameObject.SetActive(!hard);
+            }
             if (gameModeText != null)
             {
                 gameModeText.text = hard ? "모드: HARD" : "모드: NORMAL";
@@ -333,7 +347,8 @@ namespace TilePuzzle
                     $"{(balanceTestUiActive ? "테스트 규칙" : "적용 규칙")}: "
                     + $"{GetRuleSummary(selectedRules)}\n"
                     + $"제한 시간: {seconds / 60:00}:{seconds % 60:00}"
-                    + "  |  시작 시 전체 5초 공개";
+                    + "  |  시작 시 전체 5초 공개\n"
+                    + "시작 보너스: 점프권 1회 제공";
             }
             if (hardSetupConfirmButton != null)
             {
@@ -445,7 +460,8 @@ namespace TilePuzzle
             bool exchangeInteractable,
             bool jumpInteractable,
             bool selectionActive,
-            bool confirmInteractable)
+            bool confirmInteractable,
+            bool jumpSelectionActive = false)
         {
             if (exchangeButton != null)
             {
@@ -455,9 +471,13 @@ namespace TilePuzzle
             }
             if (jumpButton != null)
             {
-                bool visible = jumpInteractable && !selectionActive;
+                bool visible = (jumpInteractable && !selectionActive)
+                               || jumpSelectionActive;
                 jumpButton.gameObject.SetActive(visible);
-                jumpButton.interactable = visible;
+                jumpButton.interactable =
+                    jumpInteractable && !selectionActive;
+                PuzzleUiTheme.ApplyJumpActionState(
+                    jumpButton, jumpSelectionActive);
             }
             if (specialCancelButton != null)
             {
@@ -608,10 +628,10 @@ namespace TilePuzzle
                     infoText.text =
                         "노란 선물상자는 이동 후에도 상자 표시가 유지됩니다.\n"
                         + "정답 위치에 맞히면 숫자 교환 1회를 획득합니다.";
-                    infoText.color = new Color32(74, 44, 0, 255);
+                    infoText.color = PuzzleUiTheme.DefaultPrimaryText;
                 }
                 ColorBlock colors = rewardBoxInfoPanel.colors;
-                colors.disabledColor = new Color32(255, 216, 64, 255);
+                colors.disabledColor = PuzzleUiTheme.DefaultSecondaryBackground;
                 rewardBoxInfoPanel.colors = colors;
             }
 
@@ -626,7 +646,7 @@ namespace TilePuzzle
             if (hardSetupSummaryText != null)
             {
                 hardSetupSummaryText.rectTransform.anchoredPosition =
-                    new Vector2(0f, -185f);
+                    new Vector2(0f, -190f);
             }
             if (hardSetupConfirmButton != null)
             {
@@ -634,7 +654,7 @@ namespace TilePuzzle
                     hardSetupConfirmButton.GetComponent<RectTransform>();
                 if (confirmRect != null)
                 {
-                    confirmRect.anchoredPosition = new Vector2(0f, -310f);
+                    confirmRect.anchoredPosition = new Vector2(0f, -325f);
                 }
             }
         }
@@ -649,10 +669,7 @@ namespace TilePuzzle
 
         private static void SetButtonSelected(Button button, bool selected)
         {
-            if (button == null || button.image == null) return;
-            button.image.color = selected
-                ? new Color(0.22f, 0.68f, 0.42f, 1f)
-                : new Color(0.24f, 0.47f, 0.95f, 1f);
+            PuzzleUiTheme.ApplySegmentSelection(button, selected);
         }
 
         private static string GetRuleSummary(HardRuleModifier rules)

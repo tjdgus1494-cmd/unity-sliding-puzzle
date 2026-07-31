@@ -10,6 +10,7 @@ namespace TilePuzzle
         [SerializeField] private GameObject mainMenuContent;
         [SerializeField] private Text playerIdText;
         [SerializeField] private Button startButton;
+        [SerializeField] private Button tutorialButton;
         [SerializeField] private Button rankingButton;
         [SerializeField] private Button returnToLoginButton;
         [SerializeField] private GameObject gameSetupPanel;
@@ -39,8 +40,6 @@ namespace TilePuzzle
         public event Action<int> StageSelected;
         public event Action<GameDifficulty> DifficultySelected;
 
-        private static readonly Color SelectedStageColor = new Color(0.24f, 0.51f, 1f, 1f);
-        private static readonly Color NormalStageColor = new Color(0.14f, 0.22f, 0.36f, 1f);
         private bool screenVisible;
         private bool setupVisible;
         private bool selectedDifficultyImplemented = true;
@@ -50,6 +49,7 @@ namespace TilePuzzle
         private void Awake()
         {
             startButton?.onClick.AddListener(HandleStartRequested);
+            tutorialButton?.onClick.AddListener(HandleTutorialRequested);
             setupConfirmButton?.onClick.AddListener(HandleGameStartConfirmed);
             setupBackButton?.onClick.AddListener(HandleSetupBackRequested);
             rankingButton?.onClick.AddListener(HandleRankingRequested);
@@ -68,6 +68,7 @@ namespace TilePuzzle
         private void OnDestroy()
         {
             startButton?.onClick.RemoveListener(HandleStartRequested);
+            tutorialButton?.onClick.RemoveListener(HandleTutorialRequested);
             setupConfirmButton?.onClick.RemoveListener(HandleGameStartConfirmed);
             setupBackButton?.onClick.RemoveListener(HandleSetupBackRequested);
             rankingButton?.onClick.RemoveListener(HandleRankingRequested);
@@ -170,10 +171,7 @@ namespace TilePuzzle
 
         private static void SetStageButtonColor(Button button, bool selected)
         {
-            if (button != null && button.image != null)
-            {
-                button.image.color = selected ? SelectedStageColor : NormalStageColor;
-            }
+            PuzzleUiTheme.ApplySegmentSelection(button, selected);
         }
 
         private void HandleStartRequested()
@@ -197,6 +195,11 @@ namespace TilePuzzle
         private void HandleRankingRequested()
         {
             RankingRequested?.Invoke();
+        }
+
+        private void HandleTutorialRequested()
+        {
+            HandleRuleDetailsRequested();
         }
 
         private void HandleReturnToLoginRequested()
@@ -243,7 +246,12 @@ namespace TilePuzzle
             {
                 startButton.interactable = mainMenuVisible;
                 Text label = startButton.GetComponentInChildren<Text>(true);
-                if (label != null) label.text = "시작하기";
+                if (label != null) label.text = "게임 시작";
+            }
+            if (tutorialButton != null)
+            {
+                tutorialButton.gameObject.SetActive(mainMenuVisible);
+                tutorialButton.interactable = mainMenuVisible;
             }
             if (rankingButton != null) rankingButton.interactable = mainMenuVisible;
             if (returnToLoginButton != null) returnToLoginButton.interactable = mainMenuVisible;

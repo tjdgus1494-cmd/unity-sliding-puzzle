@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System;
 using System.IO;
 using UnityEngine;
 
@@ -10,6 +11,7 @@ namespace TilePuzzle
     public static class GameRecordRepository
     {
         private const string FileName = "tile_puzzle_records.json";
+        private static bool lastLoadSucceeded = true;
 
         public static string FilePath => Path.Combine(
             Application.persistentDataPath,
@@ -19,6 +21,7 @@ namespace TilePuzzle
         {
             if (File.Exists(FilePath) == false)
             {
+                lastLoadSucceeded = true;
                 return new List<GameRecord>();
             }
 
@@ -30,6 +33,9 @@ namespace TilePuzzle
 
                 if (collection == null || collection.records == null)
                 {
+                    lastLoadSucceeded = false;
+                    Debug.LogWarning(
+                        "Ranking record JSON is invalid; the existing file was preserved.");
                     return new List<GameRecord>();
                 }
 
@@ -54,27 +60,70 @@ namespace TilePuzzle
                 {
                     SaveRecords(normalizedRecords);
                 }
+                lastLoadSucceeded = true;
                 return normalizedRecords;
             }
             catch (System.Exception exception)
             {
+                lastLoadSucceeded = false;
                 Debug.LogWarning($"Failed to load ranking records: {exception.Message}");
                 return new List<GameRecord>();
             }
         }
 
-        public static void AddRecord(GameRecord record)
+        public static bool AddRecord(GameRecord record)
         {
             if (record == null)
             {
                 Debug.LogWarning("Cannot save a null ranking record.");
-                return;
+                return false;
             }
 
             NormalizeRecordForCurrentSchema(record);
             List<GameRecord> records = LoadRecords();
+            if (!lastLoadSucceeded)
+            {
+                Debug.LogError(
+                    "The new record was not written because the existing "
+                    + "local record file could not be read safely.");
+                return false;
+            }
             records.Add(record);
-            SaveRecords(records);
+            return SaveRecords(records);
+        }
+
+        public static void RemapPlayerId(
+            string previousPlayerId,
+            string currentPlayerId)
+        {
+            if (!PlayerSession.IsValidPlayerId(previousPlayerId)
+                || !PlayerSession.IsValidPlayerId(currentPlayerId)
+                || string.Equals(
+                    previousPlayerId,
+                    currentPlayerId,
+                    StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            List<GameRecord> records = LoadRecords();
+            bool changed = false;
+            for (int index = 0; index < records.Count; index++)
+            {
+                if (!string.Equals(
+                        records[index].playerId,
+                        previousPlayerId,
+                        StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                records[index].playerId = currentPlayerId;
+                changed = true;
+            }
+            if (changed)
+            {
+                SaveRecords(records);
+            }
         }
 
         /// <summary>
@@ -90,6 +139,11 @@ namespace TilePuzzle
 
             bool changed = false;
             int sourceSchemaVersion = record.schemaVersion;
+            if (string.IsNullOrWhiteSpace(record.recordUuid))
+            {
+                record.recordUuid = Guid.NewGuid().ToString();
+                changed = true;
+            }
             if (record.stageNumber <= 0)
             {
                 record.stageNumber = 1;
@@ -141,6 +195,18 @@ namespace TilePuzzle
             else
             {
                 changed |= NormalizeDifficulty(record);
+            }
+            if (sourceSchemaVersion < 6)
+            {
+                // Before schema 6 only leaderboard-eligible completions were persisted.
+                record.usedOptimalHint = false;
+                record.eligibleForLeaderboard = true;
+                changed = true;
+            }
+            if (string.IsNullOrWhiteSpace(record.clientVersion))
+            {
+                record.clientVersion = Application.version;
+                changed = true;
             }
             if (record.schemaVersion < GameRecord.CurrentSchemaVersion)
             {
@@ -245,7 +311,7 @@ namespace TilePuzzle
             return false;
         }
 
-        private static void SaveRecords(List<GameRecord> records)
+        private static bool SaveRecords(List<GameRecord> records)
         {
             try
             {
@@ -255,11 +321,13 @@ namespace TilePuzzle
                 };
 
                 string json = JsonUtility.ToJson(collection, true);
-                File.WriteAllText(FilePath, json);
+                AtomicFileStorage.WriteAllText(FilePath, json);
+                return true;
             }
             catch (System.Exception exception)
             {
                 Debug.LogError($"Failed to save ranking record: {exception.Message}");
+                return false;
             }
         }
     }

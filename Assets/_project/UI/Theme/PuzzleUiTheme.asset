@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a76826ee83de4ffcaf4dfa81c180041e, type: 3}
+  m_Name: PuzzleUiTheme
+  m_EditorClassIdentifier: Assembly-CSharp::TilePuzzle.PuzzleUiTheme
+  backgroundOption: 0
+  titleFont: {fileID: 12800000, guid: d059ec4489c5b51449f8c6e6f9944f86, type: 3}
+  tileNumberFont: {fileID: 12800000, guid: d2cabeab9f51d1f458a87a4b5081ad18, type: 3}
+  buttonFont: {fileID: 12800000, guid: 5c367ab75edab3a439604684a29c1232, type: 3}
+  bodyFont: {fileID: 12800000, guid: 918ace59bf0a43c43a67812fb31c3a35, type: 3}
+  secondaryFont: {fileID: 12800000, guid: 54610555e7c05f14ebdc7bd724ae96e4, type: 3}
+  mainBackground: {r: 0.95686275, g: 0.94509804, b: 0.9137255, a: 1}
+  pureWhiteBackground: {r: 1, g: 1, b: 1, a: 1}
+  secondaryBackground: {r: 0.9254902, g: 0.90588236, b: 0.8666667, a: 1}
+  surface: {r: 1, g: 0.99215686, b: 0.972549, a: 1}
+  boardFrame: {r: 0.7254902, g: 0.54509807, b: 0.3764706, a: 1}
+  boardRecess: {r: 0.84705883, g: 0.7607843, b: 0.6509804, a: 1}
+  normalTile: {r: 0.92156863, g: 0.8117647, b: 0.65882355, a: 1}
+  tileHighlight: {r: 0.9607843, g: 0.8901961, b: 0.7764706, a: 0.5882353}
+  primaryText: {r: 0.22745098, g: 0.18431373, b: 0.15686275, a: 1}
+  secondaryText: {r: 0.4509804, g: 0.41568628, b: 0.38431373, a: 1}
+  primaryAccent: {r: 0.37254903, g: 0.4509804, b: 0.34117648, a: 1}
+  accentPressed: {r: 0.28235295, g: 0.34901962, b: 0.25882354, a: 1}
+  reward: {r: 0.88235295, g: 0.72156864, b: 0.3019608, a: 1}
+  jumpPositive: {r: 0.30588236, g: 0.5803922, b: 0.54509807, a: 1}
+  jumpActive: {r: 0.24705882, g: 0.49803922, b: 0.4627451, a: 1}
+  warningBlocked: {r: 0.7254902, g: 0.36862746, b: 0.32156864, a: 1}
+  neutralBorder: {r: 0.8509804, g: 0.7882353, b: 0.6901961, a: 1}
+  disabled: {r: 0.78039217, g: 0.7607843, b: 0.72156864, a: 1}
+  fogOverlay: {r: 0.22745098, g: 0.18431373, b: 0.15686275, a: 0.65882355}
+  modalScrim: {r: 0.22745098, g: 0.18431373, b: 0.15686275, a: 0.6509804}
+  pressedScale: 0.975
+  tileShadow3x3: {x: 0, y: -4}
+  tileShadow4x4: {x: 0, y: -3}
+  tileShadow5x5: {x: 0, y: -2}
+  tileNumberMax3x3: 72
+  tileNumberMax4x4: 58
+  tileNumberMax5x5: 44

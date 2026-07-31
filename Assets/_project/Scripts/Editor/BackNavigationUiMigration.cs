@@ -71,7 +71,7 @@ namespace TilePuzzle.Editor
                 Stretch(overlay as RectTransform);
 
                 Transform dialog = EnsurePanel(
-                    overlay, "Dialog", new Color32(17, 28, 48, 255));
+                    overlay, "Dialog", PuzzleUiTheme.DefaultSurface);
                 ConfigureRect(dialog as RectTransform, Vector2.zero,
                     new Vector2(820f, 520f));
 
@@ -79,7 +79,7 @@ namespace TilePuzzle.Editor
                     textTemplate, dialog, "TitleText",
                     new Vector2(0f, 150f), new Vector2(720f, 80f),
                     "게임에서 나갈까요?", 36);
-                title.fontStyle = FontStyle.Bold;
+                title.fontStyle = FontStyle.Normal;
                 EnsureTextClone(
                     textTemplate, dialog, "MessageText",
                     new Vector2(0f, 50f), new Vector2(700f, 100f),

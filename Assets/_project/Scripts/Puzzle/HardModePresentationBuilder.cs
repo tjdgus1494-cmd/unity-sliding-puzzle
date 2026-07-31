@@ -28,7 +28,10 @@ namespace TilePuzzle
             ICollection<int> selectedTileValues,
             ICollection<int> correctionPreviewValues,
             ICollection<int> validLogicalCandidates,
-            bool restrictInputToCandidates)
+            bool restrictInputToCandidates,
+            int firstSelectedValue = 0,
+            int secondSelectedValue = 0,
+            bool jumpSelectionActive = false)
         {
             int cellCount = PuzzleGridDimensions.GetCellCount(gridSize);
             if (board == null || board.Count != cellCount)
@@ -70,6 +73,9 @@ namespace TilePuzzle
                                       && validLogicalCandidates.Contains(logicalIndex);
                 bool correctionPreview = correctionPreviewValues != null
                                          && correctionPreviewValues.Contains(value);
+                int selectionOrder = value == firstSelectedValue
+                    ? 1
+                    : value == secondSelectedValue ? 2 : 0;
                 bool tileInputEnabled = inputEnabled
                                         && (!restrictInputToCandidates || validCandidate);
                 result[logicalIndex] = new TilePresentationState(
@@ -79,8 +85,12 @@ namespace TilePuzzle
                     value == runtime.RewardTileValue && !runtime.RewardGranted,
                     selected,
                     validCandidate,
-                    value == runtime.ImmediateUndoBlockedTileValue,
-                    correctionPreview);
+                    (runtime.SelectedRules & HardRuleModifier.ImmediateUndoLock) != 0
+                    && value == runtime.ImmediateUndoBlockedTileValue,
+                    correctionPreview,
+                    selectionOrder,
+                    jumpSelectionActive && validCandidate,
+                    jumpSelectionActive && selected);
             }
 
             return result;

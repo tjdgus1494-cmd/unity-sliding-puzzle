@@ -13,7 +13,10 @@ namespace TilePuzzle
             bool selected = false,
             bool validCandidate = false,
             bool immediateUndoBlocked = false,
-            bool exchangeCorrectionPreview = false)
+            bool exchangeCorrectionPreview = false,
+            int selectionOrder = 0,
+            bool jumpCandidate = false,
+            bool jumpSelected = false)
         {
             ShowNumber = showNumber;
             Dimmed = dimmed;
@@ -23,6 +26,9 @@ namespace TilePuzzle
             ValidCandidate = validCandidate;
             ImmediateUndoBlocked = immediateUndoBlocked;
             ExchangeCorrectionPreview = exchangeCorrectionPreview;
+            SelectionOrder = selectionOrder;
+            JumpCandidate = jumpCandidate;
+            JumpSelected = jumpSelected;
         }
 
         public bool ShowNumber { get; }
@@ -33,6 +39,9 @@ namespace TilePuzzle
         public bool ValidCandidate { get; }
         public bool ImmediateUndoBlocked { get; }
         public bool ExchangeCorrectionPreview { get; }
+        public int SelectionOrder { get; }
+        public bool JumpCandidate { get; }
+        public bool JumpSelected { get; }
 
         public static TilePresentationState Normal(bool inputEnabled)
         {
@@ -48,7 +57,10 @@ namespace TilePuzzle
                    && Selected == other.Selected
                    && ValidCandidate == other.ValidCandidate
                    && ImmediateUndoBlocked == other.ImmediateUndoBlocked
-                   && ExchangeCorrectionPreview == other.ExchangeCorrectionPreview;
+                   && ExchangeCorrectionPreview == other.ExchangeCorrectionPreview
+                   && SelectionOrder == other.SelectionOrder
+                   && JumpCandidate == other.JumpCandidate
+                   && JumpSelected == other.JumpSelected;
         }
 
         public override bool Equals(object obj)
@@ -68,6 +80,9 @@ namespace TilePuzzle
                 hash = (hash * 397) ^ (ValidCandidate ? 1 : 0);
                 hash = (hash * 397) ^ (ImmediateUndoBlocked ? 1 : 0);
                 hash = (hash * 397) ^ (ExchangeCorrectionPreview ? 1 : 0);
+                hash = (hash * 397) ^ SelectionOrder;
+                hash = (hash * 397) ^ (JumpCandidate ? 1 : 0);
+                hash = (hash * 397) ^ (JumpSelected ? 1 : 0);
                 return hash;
             }
         }

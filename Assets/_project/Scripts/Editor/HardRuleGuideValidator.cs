@@ -28,6 +28,7 @@ namespace TilePuzzle.Editor
             ValidateFromCommandLine();
             PuzzleInputPerformanceValidator.ValidateFromCommandLine();
             ProjectStructureValidator.ValidateFromCommandLine();
+            UiVisualDesignValidator.ValidateFromCommandLine();
             Debug.Log("[HardRuleGuideValidator] COMPLETE PASS: all project validators.");
         }
 

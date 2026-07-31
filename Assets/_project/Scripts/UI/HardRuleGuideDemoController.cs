@@ -323,6 +323,7 @@ namespace TilePuzzle
             {
                 ShowInteractionFeedback(
                     $"타일 {tileValue}은 방금 움직였습니다. 즉시 되돌리기 X");
+                boardView?.PlayInvalidFeedback(logicalIndex);
                 RefreshBoard();
                 return;
             }
@@ -331,6 +332,7 @@ namespace TilePuzzle
             if (!boardModel.TryMove(logicalIndex))
             {
                 ShowInteractionFeedback("빈칸과 붙어 있는 타일을 눌러 보세요.");
+                boardView?.PlayInvalidFeedback(logicalIndex);
                 return;
             }
 
@@ -383,6 +385,10 @@ namespace TilePuzzle
 
             UpdatePracticeActionButtons();
             RefreshBoard();
+            if (!rewardGranted)
+            {
+                boardView?.PlayMoveFeedback(destinationIndex);
+            }
         }
 
         private void HandleExchangePractice(int logicalIndex)
@@ -864,7 +870,10 @@ namespace TilePuzzle
                 selectedValues,
                 null,
                 specialInputArmed ? candidateIndices : null,
-                isExchange || isJump);
+                isExchange || isJump,
+                firstExchangeValue,
+                secondExchangeValue,
+                isJump);
             boardView.RefreshPresentation(
                 boardModel.Tiles, presentation, runtime.VisualQuarterTurns);
         }
@@ -957,7 +966,7 @@ namespace TilePuzzle
             rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = new Vector2(0f, 480f);
-            rect.sizeDelta = new Vector2(720f, 90f);
+            rect.sizeDelta = new Vector2(740f, 100f);
             captionText.alignment = TextAnchor.MiddleCenter;
             captionText.horizontalOverflow = HorizontalWrapMode.Wrap;
             captionText.verticalOverflow = VerticalWrapMode.Truncate;

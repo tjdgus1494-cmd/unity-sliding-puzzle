@@ -13,6 +13,7 @@ namespace TilePuzzle
         private GameMode selectedGameMode;
         private GameDifficulty selectedDifficulty;
         private bool eventsSubscribed;
+        private bool accountOperationInProgress;
 
         private void OnEnable()
         {
@@ -112,16 +113,60 @@ namespace TilePuzzle
 
         private void HandleSavedIdLogin()
         {
-            if (PlayerSession.AuthenticateWithSavedId())
+            if (accountOperationInProgress)
             {
-                ShowAuthenticatedMenu();
+                return;
             }
+            accountOperationInProgress = true;
+            playerEntryPanel.SetBusy(true);
+            playerEntryPanel.SetStatus("로그인 정보를 확인하고 있습니다...");
+            TilePuzzleNetworkRuntime.Instance.Accounts.Login(
+                HandleLoginCompleted);
         }
 
-        private void HandleNewId()
+        private void HandleNewId(bool confirmedIdentityReset)
         {
-            PlayerSession.CreateAndSaveNewId();
+            if (accountOperationInProgress)
+            {
+                return;
+            }
+            accountOperationInProgress = true;
+            playerEntryPanel.SetBusy(true);
+            playerEntryPanel.SetStatus("새 ID를 발급하고 있습니다...");
+            TilePuzzleNetworkRuntime.Instance.Accounts.Register(
+                confirmedIdentityReset,
+                HandleRegistrationCompleted);
+        }
+
+        private void HandleLoginCompleted(AccountOperationResult result)
+        {
+            if (this == null)
+            {
+                return;
+            }
+            accountOperationInProgress = false;
+            playerEntryPanel.SetBusy(false);
+            if (result != null && result.Success)
+            {
+                ShowAuthenticatedMenu();
+                TilePuzzleNetworkRuntime.Instance.OnAccountAuthenticated();
+                return;
+            }
+            playerEntryPanel.SetStatus(
+                result?.Message ?? "로그인을 완료할 수 없습니다.");
+        }
+
+        private void HandleRegistrationCompleted(AccountOperationResult result)
+        {
+            if (this == null)
+            {
+                return;
+            }
+            accountOperationInProgress = false;
             ShowPlayerEntry();
+            playerEntryPanel.SetBusy(false);
+            playerEntryPanel.SetStatus(
+                result?.Message ?? "ID를 발급할 수 없습니다.");
         }
 
         private void ShowAuthenticatedMenu(bool showGameSetup = false)
@@ -216,8 +261,11 @@ namespace TilePuzzle
 
         private void HandleLogout()
         {
-            PlayerSession.LogoutAndClearSavedId();
+            accountOperationInProgress = false;
+            PlayerSession.LogoutRuntimeOnly();
             ShowPlayerEntry();
+            playerEntryPanel.SetStatus(
+                "로그아웃했습니다. 저장된 ID로 다시 로그인할 수 있습니다.");
         }
 
         private void ReturnToLoginScreen()
@@ -231,6 +279,7 @@ namespace TilePuzzle
             rankingScreen.CloseWithoutNotification();
             mainMenuScreen.SetContentVisible(false);
             playerEntryPanel.Show(PlayerSession.PlayerId, PlayerSession.HasValidPlayerId);
+            playerEntryPanel.SetBusy(accountOperationInProgress);
         }
     }
 }

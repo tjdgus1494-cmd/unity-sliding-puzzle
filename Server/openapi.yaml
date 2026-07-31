@@ -1,0 +1,469 @@
+openapi: 3.1.0
+info:
+  title: Unity Sliding Puzzle API
+  version: 0.1.0
+  description: |
+    Local-first account, record synchronization, and leaderboard API.
+    Legacy local-code migration is a one-time convenience claim because old
+    eight-digit IDs had no proof-of-ownership credential. Record UUIDs make
+    batch retry idempotent; duplicate is a successful terminal result.
+servers:
+  - url: http://127.0.0.1:8080/api/v1
+    description: Local Unity Editor development only
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Records
+  - name: Leaderboards
+paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Report API, database, and schema state
+      responses:
+        "200":
+          description: API and database are available
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: API is running but the database is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Allocate a new public player code and bearer session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /auth/migrate-local:
+    post:
+      tags: [Authentication]
+      summary: Claim a legacy local code once for this installation
+      description: |
+        Preserves the requested code when unused; otherwise returns a new
+        public code with `wasRenamed=true`. This is not account recovery.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MigrateLocalRequest"
+      responses:
+        "200":
+          description: Legacy account mapped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MigrationResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: This device has already used migration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /auth/session:
+    get:
+      tags: [Authentication]
+      summary: Verify the current bearer session
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Session is active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /records/batch:
+    post:
+      tags: [Records]
+      summary: Upload up to 50 locally saved records
+      description: |
+        Valid records are inserted transactionally. A malformed record is
+        returned as `rejected` without rejecting valid siblings. Retrying the
+        same UUID returns `duplicate`, which clients treat as synchronized.
+        Unexpected record fields are rejected.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordBatchRequest"
+      responses:
+        "200":
+          description: Per-record outcomes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecordBatchResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          description: Body exceeded the configured limit
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /leaderboards:
+    get:
+      tags: [Leaderboards]
+      summary: Return one best official record per player
+      parameters:
+        - $ref: "#/components/parameters/StageNumber"
+        - $ref: "#/components/parameters/GridSize"
+        - name: difficulty
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 4
+          description: API difficulty 1..4 (Unity enum value + 1)
+        - name: sort
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [move, time]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+        - name: ruleSetVersion
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: Required for Hard difficulties 2..4; ignored for Normal
+      responses:
+        "200":
+          description: Ranked online rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaderboardResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /me/records:
+    get:
+      tags: [Records]
+      summary: Return the authenticated player's recent records
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 1000000
+            default: 0
+      responses:
+        "200":
+          description: Paginated records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [limit, offset, rows]
+                properties:
+                  limit: { type: integer }
+                  offset: { type: integer }
+                  rows:
+                    type: array
+                    items:
+                      type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque
+      description: Raw 256-bit session token; never a public player code
+  parameters:
+    StageNumber:
+      name: stageNumber
+      in: query
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 3
+    GridSize:
+      name: gridSize
+      in: query
+      required: true
+      schema:
+        type: integer
+        minimum: 3
+        maximum: 5
+  responses:
+    BadRequest:
+      description: Input failed strict validation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: Bearer token is missing, expired, revoked, or invalid
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    RateLimited:
+      description: Request rate exceeded; Retry-After may be present
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    Health:
+      type: object
+      required: [status, database, timestampUtc]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        database:
+          type: string
+          enum: [connected, disconnected]
+        schemaVersion:
+          type: [string, "null"]
+        timestampUtc:
+          type: string
+          format: date-time
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [deviceId]
+      properties:
+        deviceId:
+          type: string
+          minLength: 8
+          maxLength: 64
+          description: Random per-installation GUID, not a hardware ID
+        clientVersion:
+          type: [string, "null"]
+          maxLength: 32
+    MigrateLocalRequest:
+      allOf:
+        - $ref: "#/components/schemas/RegisterRequest"
+        - type: object
+          additionalProperties: false
+          required: [legacyPlayerCode, deviceId]
+          properties:
+            legacyPlayerCode:
+              type: string
+              pattern: '^\d{8}$'
+            deviceId:
+              type: string
+              minLength: 8
+              maxLength: 64
+            clientVersion:
+              type: [string, "null"]
+              maxLength: 32
+    AccountResponse:
+      type: object
+      required: [playerCode, accessToken, expiresAtUtc]
+      properties:
+        playerCode:
+          type: string
+          pattern: '^\d{8}$'
+        accessToken:
+          type: string
+          description: Returned once; the database stores only its HMAC digest
+        expiresAtUtc:
+          type: string
+          format: date-time
+    MigrationResponse:
+      allOf:
+        - $ref: "#/components/schemas/AccountResponse"
+        - type: object
+          required: [previousLocalCode, wasRenamed]
+          properties:
+            previousLocalCode:
+              type: string
+              pattern: '^\d{8}$'
+            wasRenamed:
+              type: boolean
+    SessionResponse:
+      type: object
+      required: [playerCode, status, expiresAtUtc]
+      properties:
+        playerCode:
+          type: string
+          pattern: '^\d{8}$'
+        status:
+          type: string
+          enum: [active]
+        expiresAtUtc:
+          type: string
+          format: date-time
+    GameRecordUpload:
+      type: object
+      additionalProperties: false
+      required:
+        - recordUuid
+        - clientSchemaVersion
+        - stageNumber
+        - gridSize
+        - gameMode
+        - gameDifficulty
+        - isCustomHardSetup
+        - hardRuleSetVersion
+        - selectedStartPerk
+        - selectedHardRules
+        - moveCount
+        - clearTimeMs
+        - initialTimeLimitMs
+        - remainingTimeMs
+        - numberExchangeUsed
+        - jumpUsed
+        - usedOptimalHint
+        - assistActionCount
+        - boardSeed
+        - hardRuleSeed
+        - eligibleForLeaderboard
+        - completedAtUtc
+      properties:
+        recordUuid: { type: string, format: uuid }
+        clientSchemaVersion: { type: integer, minimum: 1 }
+        stageNumber: { type: integer, minimum: 1, maximum: 3 }
+        gridSize: { type: integer, minimum: 3, maximum: 5 }
+        gameMode: { type: integer, enum: [0, 1] }
+        gameDifficulty:
+          type: integer
+          enum: [1, 2, 3, 4]
+          description: Unity GameDifficulty enum value plus one
+        isCustomHardSetup: { type: boolean }
+        hardRuleSetVersion: { type: integer, minimum: 0 }
+        selectedStartPerk: { type: integer, minimum: 0, maximum: 3 }
+        selectedHardRules:
+          type: integer
+          minimum: 0
+          maximum: 15
+          description: Blind=1, Fog=2, UndoLock=4, Rotation=8
+        moveCount: { type: integer, minimum: 1 }
+        clearTimeMs:
+          type: integer
+          minimum: 1
+          description: Integer milliseconds, not floating-point seconds
+        initialTimeLimitMs: { type: integer, minimum: 0 }
+        remainingTimeMs: { type: integer, minimum: 0 }
+        numberExchangeUsed: { type: boolean }
+        jumpUsed: { type: boolean }
+        usedOptimalHint: { type: boolean }
+        assistActionCount: { type: integer, minimum: 0 }
+        boardSeed: { type: integer }
+        hardRuleSeed: { type: integer }
+        eligibleForLeaderboard: { type: boolean }
+        completedAtUtc: { type: string, format: date-time }
+        clientVersion: { type: [string, "null"], maxLength: 32 }
+    RecordBatchRequest:
+      type: object
+      additionalProperties: false
+      required: [records]
+      properties:
+        records:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/GameRecordUpload"
+    RecordBatchResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [recordUuid, status]
+            properties:
+              recordUuid: { type: string }
+              status:
+                type: string
+                enum: [accepted, duplicate, rejected]
+              reason: { type: string }
+    LeaderboardResponse:
+      type: object
+      required: [stageNumber, gridSize, difficulty, sort, source, rows]
+      properties:
+        stageNumber: { type: integer }
+        gridSize: { type: integer }
+        difficulty: { type: integer }
+        sort: { type: string, enum: [move, time] }
+        source: { type: string, enum: [online] }
+        rows:
+          type: array
+          items:
+            type: object
+            required:
+              [rank, playerCode, moveCount, clearTimeMs, completedAtUtc]
+            properties:
+              rank: { type: integer, minimum: 1 }
+              playerCode: { type: string, pattern: '^\d{8}$' }
+              moveCount: { type: integer, minimum: 1 }
+              clearTimeMs: { type: integer, minimum: 1 }
+              completedAtUtc: { type: string, format: date-time }
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              examples:
+                - invalid_request
+                - unexpected_field
+                - invalid_token
+                - migration_already_used
+                - rate_limited
+            message: { type: string }
+            requestId: { type: string }

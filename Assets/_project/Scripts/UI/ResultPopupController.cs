@@ -141,10 +141,12 @@ namespace TilePuzzle
                 if (record.gameMode == GameMode.Hard)
                 {
                     string exchange = record.numberExchangeUsed ? "사용" : "미사용";
+                    string jump = record.jumpUsed ? "사용" : "미사용";
                     progressionText.text =
                         $"{GameDifficultyCatalog.GetDisplayName(record.gameDifficulty)}\n"
                         + $"하드 규칙: {GetRuleSummary(record.selectedHardRules)}\n"
-                        + $"보상 상자 교환: {exchange}\n{nextStageMessage}";
+                        + $"보상·능력: 숫자 교환 {exchange} · 점프 {jump}\n"
+                        + nextStageMessage;
                 }
                 else
                 {

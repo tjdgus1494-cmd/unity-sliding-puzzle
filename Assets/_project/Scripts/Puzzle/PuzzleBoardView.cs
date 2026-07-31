@@ -259,6 +259,7 @@ namespace TilePuzzle
                 if (isRequired)
                 {
                     tile.Initialize(index);
+                    tile.ConfigureForGridSize(gridSize);
                 }
             }
         }
@@ -311,6 +312,32 @@ namespace TilePuzzle
         private void HandleTileClicked(int index)
         {
             TileClicked?.Invoke(index);
+        }
+
+        public void PlayMoveFeedback(int logicalIndex)
+        {
+            FindRenderedTile(logicalIndex)?.PlayMoveFeedback();
+        }
+
+        public void PlayInvalidFeedback(int logicalIndex)
+        {
+            FindRenderedTile(logicalIndex)?.PlayInvalidFeedback();
+        }
+
+        private TileView FindRenderedTile(int logicalIndex)
+        {
+            for (int displayIndex = 0;
+                 displayIndex < renderedLogicalIndices.Length
+                 && displayIndex < tiles.Count;
+                 displayIndex++)
+            {
+                if (renderedCells[displayIndex]
+                    && renderedLogicalIndices[displayIndex] == logicalIndex)
+                {
+                    return tiles[displayIndex];
+                }
+            }
+            return null;
         }
 
         private IEnumerator RotateBoard(float duration, bool clockwise)
